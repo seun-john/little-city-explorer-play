@@ -1807,9 +1807,9 @@ function sedan(root,b,type,col){
 
 // Commercial cab. Its wrapping windscreen and bonnet follow a shared nose profile.
 // The drivers' door is a cut from the body shell, including its own sill, mirror and moving glass.
-function truck(root,b,type){
+function truck(root,b,type,col){
  const fire=type==='firetruck',ambo=type==='ambulance',van=type==='van',light=van||ambo,
-     paint=fire?'#da2026':light?white:type==='mixer'?'#087a94':'#ffae0b',
+     paint=fire?'#da2026':light?white:type==='mixer'?'#087a94':(type==='dump'&&col)||'#ffae0b',
      stripe=fire?'#fceb88':ambo?'#00a07a':'#108554',low=b.low,
      r=light?.595:.645,R=r+.07,roadW=light?1.38:1.46,
      ax=light?2.95:2.825,rear=light?[-2.548]:[-2.914,-1.46],base=light?.67:1.08,
@@ -1896,7 +1896,7 @@ function truck(root,b,type){
  b.surface(black,8,4,(u,v)=>nose((2*u-1)*(.402+.146*v),mix(.747,light?1.453:1.864,v),.008));
  if(!low){
   for(let i=0;i<(light?4:6);i++)b.surface(i===3?chrome:steel,9,1,(u,v)=>nose((2*u-1)*(.409+.023*i),.919+i*.149+v*.029,.019));
-  badge(b,fire?'LCE 03':ambo?'LC 01':van?'LC 12':type==='mixer'?'LC 31':'LC 32',black,white,[4.31,.65,0],.94,.226,P/2);
+  badge(b,fire?'LCE 03':ambo?'LC 01':van?'LC 12':type==='mixer'?'LC 31':type==='dump'&&col?'LC 33':'LC 32',black,white,[4.31,.65,0],.94,.226,P/2);
   b.turn(chrome,[4.244,1.206,0],0,[[0,.145],[.01,.133],[.01,.0]],8);
   for(let s of side){
    b.surface(trim,8,1,(u,v)=>nose(s*(.53+.454*u),.929+v*.435+.071*u,.019));
@@ -1912,7 +1912,7 @@ function truck(root,b,type){
  if(fire||ambo)beacon(b,light?1.627:3.121,roofY+.108,2.219);
  if(fire||light)rescue(root,b,type,base,rear,r,R,paint,stripe);
  else{
-  bed(root,b,rear,r,R,paint);
+  bed(root,b,rear,r,R,paint,type,col);
   if(type==='mixer')mixer(root,b);else if(type!=='dump')crane(root,b);
  }
 }
@@ -2034,7 +2034,7 @@ function rescue(root,b,type,base,rear,r,R,paint,stripe){
  }
 }
 
-function bed(root,b,rear,r,R,paint){
+function bed(root,b,rear,r,R,paint,type,col){
  b.block(steel,[-1.512,1.384,0],[5.271,.201,2.84],.055);
  b.block(trim,[-4.056,.747,0],[.279,.398,2.931],.069);
  b.block(steel,[-4.059,1.042,0],[.237,.18,2.935],.043);
@@ -2050,7 +2050,7 @@ function bed(root,b,rear,r,R,paint){
   b.block(amber,[-3.862,1.185,s*1.437],[.209,.093,.063],.033);
   for(let i=0;i<3;i++)b.surface(i%2?black:yellow,1,1,(u,v)=>[-4.186,.97+.216*v,s*(.331+.282*(i+u)+.106*v)]);
  }
- if(!b.low)badge(b,'LC 30',black,'#ffe069',[-4.213,.726,0],.713,.215,-P/2);
+ if(!b.low)badge(b,type==='dump'?(col?'LC 33':'LC 32'):'LC 30',black,'#ffe069',[-4.213,.726,0],.713,.215,-P/2);
 }
 function mixer(root,b){
  const mount=group(root,'cradle',[-1.284,2.798,0]);mount.rotation.z=-.165;
@@ -4314,8 +4314,8 @@ window.CityDaylight = function CityDaylight(options){
 };
 </script><script>// Profiles are independent key namespaces. Slot zero reads existing town saves in place.
 window.CityTitle=function(){
- const $=id=>document.getElementById(id),ids=['hospital','fire','taxi','police','airport','market','crane','mixer','free','digger'];
- const names=['Ambulance','Fire engine','Taxi','Police car','Airport','Market','Crane','Mixer','Free drive','Excavator'];
+ const $=id=>document.getElementById(id),ids=['hospital','fire','taxi','police','airport','market','crane','mixer','free','digger','dump','tipper'];
+ const names=['Ambulance','Fire engine','Taxi','Police car','Airport','Market','Crane','Mixer','Free drive','Excavator','Dump truck','Site truck'];
  const local=k=>{try{return localStorage.getItem(k)}catch{return null}};
  const write=(key,val)=>{try{localStorage.setItem(key,val);return true}catch{return false}};
  let slot='',chosen=480,started=false,character=0;
@@ -5637,7 +5637,7 @@ let seated=null;
 function setActor(id){
  const spot=garageSpots.find(p=>p.id===id);
  actor=spot.o;wheelSpin=0;
- const van=id==='hospital'||id==='market',truck=['crane','mixer','fire'].includes(id);
+ const van=id==='hospital'||id==='market',truck=['crane','mixer','fire','dump','tipper'].includes(id);
  let size=truck||van||id==='digger'?1.25:1;
  if(!actor.userData.driver){
   let driver=CityPeople.explorer?CityPeople.explorer(title.character):person('#94613e','#18a8a1',size,'driver');if(CityPeople.explorer)driver.scale.multiplyScalar(size/1.28);driver.rotation.y=PI/2;
@@ -5718,7 +5718,7 @@ function onRoad(a,b,pad=0){
 }
 function canDrive(o,px,pz,h,ignoreTraffic=false){
  const p=garageSpots.find(g=>g.o===o),body=footHull(p),box=envelope(o,body,h,px,pz),c=Math.cos(h),s=Math.sin(h);
- if(against(box)||haulFleet.some(h=>overlaps(box,envelope(h.o,tipBounds))))return false;
+ if(against(box))return false;
  for(const other of garageSpots)if(other!==p&&overlaps(box,envelope(other.o,footHull(other))))return false;
  if(!ignoreTraffic)for(const other of trafficFlow.obstacles())if(overlaps(box,other,.28)){const before=envelope(o,body);if(!overlaps(before,other,.28)||overlaps(box,other,.02)||dist(box,other)+.00001<dist(before,other))return false}
  return true
@@ -5751,7 +5751,7 @@ let actor=new T.Group(),active=null,phase='menu',playing=false,muted=false,headi
 scene.add(actor);muted=vault.getItem('littlecity.mute')==='true';
 let easy=true,route=[],routeTimer=0,saveTimer=0,mapOpen=false,savedTrip=null;
 let keys={go:false,brake:false,reverse:false,left:false,right:false},held=new Map();
-const rides={digger:'excavator',hospital:'ambulance',fire:'fire engine',taxi:'taxi',crane:'crane truck',mixer:'concrete mixer',police:'police car',airport:'airport car',market:'delivery van',free:'car'};
+const rides={tipper:'site truck',dump:'dump truck',digger:'excavator',hospital:'ambulance',fire:'fire engine',taxi:'taxi',crane:'crane truck',mixer:'concrete mixer',police:'police car',airport:'airport car',market:'delivery van',free:'car'};
 const gentle=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v)};
 let fadingSignal=null;
@@ -5942,7 +5942,10 @@ function equipment(){let g=new T.Group();soft(g,'#c55b41',1.28,.70,.86,0,.55,0);
 function groceries(){let g=new T.Group();soft(g,'#d4a96a',1.4,.72,.9,0,.7,0);soft(g,'#e9c68d',1.5,.18,.95,0,1.05,0);for(let j=0;j<3;j++)ball(g,['#e8856c','#f5c35c','#67b581'][j],.3,.4,.3,(j-1)*.42,1.17,0);return g}
 const props={hospital:teddy(),fire:equipment(),market:groceries(),airport:helper(),taxi:helper()};for(let m of missions){let o=props[m.id];scene.add(o);o.position.set(m.x+m.side*14,.1,m.z+3);o.scale.setScalar(m.id==='hospital'?1:m.id==='market'?1.21:1.35);o.visible=false}
 let actionAnim=0;
-function pose(){if(mode==='drive')setSuspension(actor,x,z,heading)}
+function pose(){if(mode==='drive'){
+ setSuspension(actor,x,z,heading);
+ if(jobTruck(rideId)){const p=fleetTruck()?.spot;if(p){p.x=x;p.z=z}}
+}}
 function resetPosition(){$('speed').textContent='0';$('hud').classList.remove('visiting');speed=0;safeReset();pose();resetInputs();snapCamera(true);arrivalMission=null;lastNear=null;show('arrival',false);show('reward',false)}
 let toastTimer;function notifyDispatch(m){clearTimeout(toastTimer);if(!m||m.stage!=='pickup'){show('toast',false);return} $('toast').innerHTML=icon(m.id)+'<div><strong>Incoming call</strong><span>'+m.goal+'</span></div>';show('toast',true);toastTimer=setTimeout(()=>show('toast',false),3800)}
 function closeOverlay(){persist();$('hud').classList.remove('visiting');show('arrival',false);show('reward',false);phase='drive';playing=true;resetInputs();arrivalMission=null;actionAnim=0;Object.values(props).forEach(o=>o.visible=false)}
@@ -5993,6 +5996,7 @@ window.addEventListener('keydown',e=>{
   if(!e.repeat)pressJob('key');
   e.preventDefault();return
  }
+ if(k==='f'&&phase==='reward'&&jobTruck(rideId)){if(!e.repeat)exitOnFoot();e.preventDefault();return}
  if(k==='f'&&phase==='arrival'&&arrivalMission?.stage==='pickup'&&arrivalMission.id==='fire'){
   if(!e.repeat)startFire(true);
   e.preventDefault();return
@@ -6064,6 +6068,9 @@ let bay=null,parkHold=0,parkPhase='',facingCue='',turnStamp='';
 const lineBlue='#087dbb';
 function placeBay(m){
  if(!m||mode!=='drive'){bay=null;return}
+ if(jobTruck(rideId)&&(m.stage==='delivery'||m.stage==='return')){
+  bay={...truckBay(m),stage:m.stage,id:m.id};parkHold=0;parkPhase='approach';turnStamp='';return
+ }
  const home=m.id==='homebase',h=home?0:-m.side*PI/2;
  let first={x:home?-69:m.x+m.side*5.18,z:home?124.72:m.z,h};
  const free=b=>!garageSpots.some(g=>g.o!==actor&&overlaps({x:b.x,z:b.z,heading:h,halfLength:7,halfWidth:2.48},envelope(g.o,footHull(g))));
@@ -6073,7 +6080,9 @@ function placeBay(m){
 function updateRoute(){
  if(!active||mode!=='drive'){route=[];bay=null;return}
  if(!bay||bay.source!==active){placeBay(active);bay.source=active}
- let a=graphRoute({x,z},bay);
+ const local=jobTruck(rideId)&&active.id!=='homebase'&&x< -315&&x> -330;
+ if(jobTruck(rideId)&&active.stage==='delivery'&&Math.abs(Math.sin(heading))>.79&&(dist({x,z},bay)>20||Math.abs(speed)<.2))Object.assign(bay,truckBay(active));
+ let a=local?[{x:lanes,z}, {x:lanes,z:bay.z},bay]:graphRoute({x,z},bay);
  // Collapse intermediate straight intersections but keep actual turns.
  route=a.filter((p,i)=>!i||i===a.length-1||Math.abs((p.x-a[i-1].x)*(a[i+1].z-p.z)-(p.z-a[i-1].z)*(a[i+1].x-p.x))>.05);
  while(route.length>1&&dist(route[0],{x,z})<9)route.shift();
@@ -6109,7 +6118,9 @@ function checkBay(dt){
  if(!active||!bay)return;
  const q={x,z},dx=x-bay.x,dz=z-bay.z,c=Math.cos(bay.h),s=Math.sin(bay.h),u=Math.abs(dx*c-dz*s),v=Math.abs(dx*s+dz*c);
  const angle=Math.abs(Math.sin(heading-bay.h)),d=dist(q,bay);
- const inside=u<4.3&&v<2.78&&angle<.64, stopped=Math.abs(speed)<.42;
+ const unloading=jobTruck(rideId)&&active.stage==='delivery';
+ const inside=unloading?Math.sin(heading)*Math.sin(bay.h)>0&&u<2.6&&v<1.8&&angle<.36&&Math.abs(dx-4.18*Math.cos(heading))<2.58:
+  active.stage==='return'?bayReady(haul):active.id==='dump'?u<1.75&&v<1.48&&angle<.39:u<4.3&&v<2.78&&angle<.64, stopped=Math.abs(speed)<.42;
  if(lastNear){if(d>14||lastNear!==active.id)lastNear=null;else return}
  const prior=parkPhase;
  parkPhase=inside?(stopped?'hold':'stop'):d<22?'align':'approach';
@@ -6118,7 +6129,7 @@ function checkBay(dt){
   if(d<22)setJobUI(inside?(stopped?'Parked':'Stop in the bay'):'Gold parking bay',inside?(stopped?'Hold still':'Space or STOP'):angle>=.64?'Line up with the road':'Move into the gold circle',active.id);
   else updateTripUI(false)
  }
- if(parkHold>.32){persist();speed=0;parkHold=0;parkPhase='parked';target.visible=false;arrive(active)}
+ if(parkHold>.32){persist();speed=0;parkHold=0;parkPhase='parked';target.visible=false;if(jobTruck(rideId)&&active.id!=='homebase')parkEarth();else arrive(active)}
 }
 let impact=null,lastHit=-10;
 const marksOn=new WeakMap();
@@ -6332,6 +6343,7 @@ function atlasTerrain(){
  rect(-332.5,0,79,470,'#e6bc83');
  for(let [a,b] of roads)if(Math.min(a.x,b.x)<grid[0])line(a,b,'#f1d4a4',a.x===b.x?20:17);
  for(let b of works.colliders)rect(b.x,b.z,Math.max(b.w,1),Math.max(b.d,1),b.d>24||b.w>24?'#9d7954':'#c28e5d','#997447',.35);
+ rect(17.13,108.28,15.37,6.44,'#a2a39b','#fff4db');
  for(let st of stations){
   const v=st.position;rect(v.x,v.z,7.2,9,'#b6814c','#f8e2ba');
   for(let d=-3;d<4;d+=2)rect(v.x,v.z+d,6,.45,'#eabe80')
@@ -6655,7 +6667,11 @@ function snapCamera(snap=false){
  let yaw=(w?walkAxis:heading)+viewAngle,distBack=0,height=0,aimH=0,advance=0,offset=0,kind='';
  const focusY=groundAt(x,z),anchor=new V(x,focusY,z);
  const beside=null;
- if(fireScene){fireCamera(cam,look,portrait);kind="rescue"}else if(transition){
+ if(swapGoal==='tipper'&&phase==='drive'&&rideId==='digger'&&Math.abs(speed)<.2&&dist({x,z},haul.spot)<13&&!viewAngle&&!viewMode){
+  const mid=(x+haul.spot.x)/2,center=(z+haul.spot.z)/2,k=portrait?Math.max(1.18,.818*innerHeight/innerWidth):1;
+  cam.set(mid+2,8.1*k,center+Math.sign(Math.sin(heading)||1)*13.2*k);
+  look.set(mid,portrait?.24:1.86,center);kind='handoff'
+ }else if(driverJob){operatorCamera(portrait);kind='yard-'+driverJob.leg}else if(fireScene){fireCamera(cam,look,portrait);kind="rescue"}else if(transition){
   const p=transition.spot,h=p.o.rotation.y;
   cam.set(p.x+Math.sin(h)*transition.side*(portrait?10:8.22)-Math.cos(h)*2.65,3.45,p.z+Math.cos(h)*transition.side*(portrait?10:8.22)+Math.sin(h)*2.65);
   const dp=doorPoint(p,1.78,transition.side);look.set(dp.x,1.45,dp.z);kind='door'
@@ -6675,16 +6691,8 @@ function snapCamera(snap=false){
    const zoom=action?1:1.39;
    cam.set(p.x+(portrait?8:6.15)*zoom,5.5+zoom*1.93,p.z+sg*(portrait?5.46:5.82)*zoom);
    look.set(p.x-.51,action?4.61:3.52,p.z-sg*.79)
-  }else if(m.id==='digger'&&haul){
-   const pick=m.stage==='pickup',d=haul.dir;
-   // Include the stockpile and the receiving bed, even on tall phone screens.
-   const k=portrait?Math.max(1.18,(pick?.857:.904)*innerHeight/innerWidth):1;
-   if(pick){
-    cam.set(-324.5,11.45*k,m.z+1+d*16.4*k);look.set(-327.14,portrait?-.36:1.72,m.z+1)
-   }else{
-    const middle=portrait?-314.25:-318.9;
-    cam.set(middle+2.8,10.05*k,m.z-1+15.1*k);look.set(middle,portrait?-.5:1.48,m.z-1)
-   }
+  }else if(['dump','digger'].includes(m.id)){
+   yardCamera(m,portrait)
   }else if(buildingRoles.includes(m.id)){
    const cz=m.z+1.3,side=Math.sin(heading)>=0?1:-1;
    cam.set(-321+(portrait?2:0),portrait?16:10.4,cz+side*(portrait?22.5:14.3));look.set(-331+(portrait?0:2.4),portrait?-.8:1.75,cz)
@@ -6724,7 +6732,7 @@ function snapCamera(snap=false){
    advance=close?0:inside?.62:1.08;
    kind=close?'portrait'+viewMode:'walk'
   }else{
-   let big=['fire','crane','mixer','hospital','market','digger'].includes(rideId);
+   let big=['fire','crane','mixer','hospital','market','digger','dump','tipper'].includes(rideId);
    yaw+=viewMode===2?PI*.66:0;
    distBack=(big?13.2:10.8)*(portrait?1.41:1)+(viewMode===1?6.8:0);
    height=(big?6.15:4.9)+(viewMode===1?7.1:0)+(portrait?1:0);
@@ -6772,7 +6780,7 @@ function snapCamera(snap=false){
    const obstacle=garageSpots.filter(g=>g.o!==actor&&g!==transition?.spot&&Math.hypot(g.x-start.x,g.z-start.z)<24);
    let rise=0;
    for(const other of obstacle){
-    const body=doorFrame(other),high=({digger:5.72,crane:5.65,mixer:5.2,fire:4.42,hospital:4.04,market:3.46})[other.id]||2.8;
+    const body=doorFrame(other),high=({tipper:4.1,dump:4.1,digger:5.72,crane:5.65,mixer:5.2,fire:4.42,hospital:4.04,market:3.46})[other.id]||2.8;
     for(let n=2;n<=16;n++){
      const f=n/16;
      if(hullDistance(body,start.x+(cam.x-start.x)*f,start.z+(cam.z-start.z)*f)>.2)continue;
@@ -6834,7 +6842,7 @@ function updateWorld(dt){
 
  for(let o of districtPark)o.visible=o.position.distanceToSquared(camera.position)<130*130;
  for(let p of garageSpots)p.o.visible=true;
- gameSound.tick({enabled:!muted&&!document.hidden&&document.hasFocus()&&$('mapPanel').hidden,drive:phase==='drive',walk:phase==='walk',speed,go:keys.go,brake:keys.brake||keys.reverse,foot:footSpeed,burning:incident&&!drillOut?Math.max(0,1-dist({x,z},drill.position)/39)*.16*(fireScene?.heat??1):0,aggregate:work?.id==='digger'&&jobHeld()&&(haul?.angle>.25||work.stage==='pickup'&&work.elapsed%2.2>1.01&&work.elapsed%2.2<1.57)||batchStatus?.running&&phase==='work'&&jobHeld(),time:t,inside:indoors(x,z),truck:['mixer','crane','fire','hospital','digger'].includes(rideId),work:!jobHeld()&&['crane','mixer'].includes(work?.id)?null:work?.id});
+ gameSound.tick({enabled:!muted&&!document.hidden&&document.hasFocus()&&$('mapPanel').hidden,drive:phase==='drive',walk:phase==='walk',speed,go:keys.go,brake:keys.brake||keys.reverse,foot:footSpeed,burning:incident&&!drillOut?Math.max(0,1-dist({x,z},drill.position)/39)*.16*(fireScene?.heat??1):0,aggregate:work?.id==='digger'&&jobHeld()&&(haul?.angle>.25||work.stage==='pickup'&&work.elapsed%2.2>1.01&&work.elapsed%2.2<1.57)||batchStatus?.running&&phase==='work'&&jobHeld(),time:t,inside:indoors(x,z),truck:['mixer','crane','fire','hospital','digger','dump','tipper'].includes(rideId),work:!jobHeld()&&['crane','mixer'].includes(work?.id)?null:work?.id});
  engine=gameSound.engine;ambience=gameSound.ambient;updateSiren();
 
 
@@ -6848,13 +6856,14 @@ function updateWorld(dt){
 
 let qaRenderPaused=false;
 const jobDefs=[
+{id:'dump',name:'Dump truck',subtitle:'Haul and tip',vehicle:'dump',color:'#c08118',pastel:'#ffe09a',x:-322,z:-200,side:-1,bx:-335,bz:-200},
 {id:'digger',name:'Excavator',subtitle:'Load a tipper',vehicle:'digger',color:'#ac671b',pastel:'#ffecc7',x:-322,z:160,side:-1,bx:-335,bz:160},
 {id:'crane',name:'Crane truck',subtitle:'Lift and deliver',vehicle:'crane',color:'#d89a40',pastel:'#ffe7b3',"x":-200,"z":0,"side":-1,"bx":-225,"bz":0},
 {id:'mixer',name:'Concrete mixer',subtitle:'Build the town',vehicle:'mixer',color:'#db8444',pastel:'#ffe3c1',"x":200,"z":-80,"side":-1,"bx":175,"bz":-80},
 {id:'police',name:'Police car',subtitle:'Friendly patrol',vehicle:'police',color:'#557db9',pastel:'#dce9ff',"x":-120,"z":-240,"side":1,"bx":-95,"bz":-240}
 ];
-const jobIcons={digger:'<svg viewBox="0 0 64 64"><path d="M9 44h26a6 6 0 1 1 0 12H9a6 6 0 0 1 0-12" fill="#39485b"/><path d="M9 50h26" stroke="#ccc" stroke-width="4"/><path fill="#ffb52f" stroke="#9a5b24" stroke-width="2" d="M5 30h10V17h12l4 17 9-23h5l11 21 4 14-12-3 4-8-9-15-8 22H5Z"/><path d="M18 20h7l2 10h-9z" fill="#608ea8"/></svg>',crane:'<svg viewBox="0 0 64 64"><path d="M7 42h50v11H7z" fill="#e6aa49"/><path d="M12 40V28h17v14M20 28L45 7l9 5-25 26" fill="#e8a13a" stroke="#785b36" stroke-width="3"/><path d="M54 12v20q-6 9-9 0" stroke="#536e78" stroke-width="3" fill="none"/><circle cx="17" cy="53" r="7" fill="#304958"/><circle cx="48" cy="53" r="7" fill="#304958"/></svg>',mixer:'<svg viewBox="0 0 64 64"><path d="M7 42h49v11H7z" fill="#e49d46"/><path d="M41 27h14v15H41z" fill="#f3d362"/><ellipse cx="23" cy="31" rx="18" ry="15" fill="#e8bc6d" stroke="#8a9b99" stroke-width="3"/><path d="M14 18l15 28m-7-29l15 25" stroke="#f9f2d6" stroke-width="5"/><circle cx="17" cy="53" r="7" fill="#304958"/><circle cx="48" cy="53" r="7" fill="#304958"/></svg>',police:'<svg viewBox="0 0 64 64"><path d="M7 31l12-14h26l12 14v19H7z" fill="#f4f8f8" stroke="#4976a5" stroke-width="3"/><path d="M20 18h24l6 13H14z" fill="#8bc5dd"/><path d="M8 35h48v6H8z" fill="#416f9d"/><path d="M26 12h12v7H26z" fill="#e46a56"/><circle cx="16" cy="49" r="7" fill="#304958"/><circle cx="48" cy="49" r="7" fill="#304958"/></svg>'};
-const oldIcon=icon;icon=id=>jobIcons[id]||oldIcon(id);
+const jobIcons={dump:'<svg viewBox="0 0 64 64"><path fill="#f7bc3f" stroke="#80592d" stroke-width="2" d="M4 10l39 12-8 18L6 25zm37 18h11l8 11v9H8v-8h33z"/><path fill="#155776" d="M45 31h6l5 8H45z"/><g fill="#233947" stroke="#63717b" stroke-width="3"><circle cx="15" cy="49" r="6"/><circle cx="30" cy="49" r="6"/><circle cx="51" cy="49" r="6"/></g></svg>',digger:'<svg viewBox="0 0 64 64"><path d="M9 44h26a6 6 0 1 1 0 12H9a6 6 0 0 1 0-12" fill="#39485b"/><path d="M9 50h26" stroke="#ccc" stroke-width="4"/><path fill="#ffb52f" stroke="#9a5b24" stroke-width="2" d="M5 30h10V17h12l4 17 9-23h5l11 21 4 14-12-3 4-8-9-15-8 22H5Z"/><path d="M18 20h7l2 10h-9z" fill="#608ea8"/></svg>',crane:'<svg viewBox="0 0 64 64"><path d="M7 42h50v11H7z" fill="#e6aa49"/><path d="M12 40V28h17v14M20 28L45 7l9 5-25 26" fill="#e8a13a" stroke="#785b36" stroke-width="3"/><path d="M54 12v20q-6 9-9 0" stroke="#536e78" stroke-width="3" fill="none"/><circle cx="17" cy="53" r="7" fill="#304958"/><circle cx="48" cy="53" r="7" fill="#304958"/></svg>',mixer:'<svg viewBox="0 0 64 64"><path d="M7 42h49v11H7z" fill="#e49d46"/><path d="M41 27h14v15H41z" fill="#f3d362"/><ellipse cx="23" cy="31" rx="18" ry="15" fill="#e8bc6d" stroke="#8a9b99" stroke-width="3"/><path d="M14 18l15 28m-7-29l15 25" stroke="#f9f2d6" stroke-width="5"/><circle cx="17" cy="53" r="7" fill="#304958"/><circle cx="48" cy="53" r="7" fill="#304958"/></svg>',police:'<svg viewBox="0 0 64 64"><path d="M7 31l12-14h26l12 14v19H7z" fill="#f4f8f8" stroke="#4976a5" stroke-width="3"/><path d="M20 18h24l6 13H14z" fill="#8bc5dd"/><path d="M8 35h48v6H8z" fill="#416f9d"/><path d="M26 12h12v7H26z" fill="#e46a56"/><circle cx="16" cy="49" r="7" fill="#304958"/><circle cx="48" cy="49" r="7" fill="#304958"/></svg>'};
+jobIcons.tipper=jobIcons.dump;const oldIcon=icon;icon=id=>jobIcons[id]||oldIcon(id);
 for(let d of jobDefs)if(['mixer','crane'].includes(d.id))Object.assign(d,{x:-322,bx:-335,z:d.id==='crane'?-56:104,bz:d.id==='crane'?-56:104});
 for(let m of jobDefs){missions.push(m);$('missionList').insertAdjacentHTML('beforeend','<button class="mission-card" data-mission="'+m.id+'" aria-label="'+m.name+'"><span class="pic job-pic" style="background:'+m.pastel+'">'+icon(m.id)+'</span><strong>'+m.name+'</strong><small>'+m.subtitle+'</small></button>');tales[m.id]={name:m.id==='police'?'Officer Jo':'Builder Ben',role:m.id==='police'?'Community helper':'Builder',hello:'Ready to help?',thanks:'Thank you for helping our town!',shirt:'#d99b43',skin:'#a87551',accent:'#ffdf81'};let o=person('#a87551',m.id==='police'?'#456f9a':'#da9749',1.43,m.id==="police"?"officer":"builder");o.position.set(m.bx,.16,m.bz-3);scene.add(o);storyNPC[m.id]=o;let prop=equipment();prop.visible=false;scene.add(prop);props[m.id]=prop}
 const garageSpots=[];const allJobIds=['hospital','fire','taxi','crane','mixer','police','airport','market','free','digger'];
@@ -6866,7 +6875,7 @@ for(const id of allJobIds){
  garageSpots.push({id,homeX:gx,homeZ:gz,homeH:h,x:gx,z:gz,o:a});
 }
 const depot=group(scene,-13.85,0,110.1);
-sign(depot,'TOWN GARAGE','P   •   10 BAYS','#16625e',0,3.35,0,7.8,2.55);
+sign(depot,'TOWN GARAGE','P   •   11 BAYS','#16625e',0,3.35,0,7.8,2.55);
 for(let s of [-1,1])cyl(depot,'#57626f',.106,3.45,s*3.08,1.73,0);
 
 const binProp=group(scene);soft(binProp,'#516e6f',1.8,2.05,1.65,0,1.0,0);soft(binProp,'#364c52',1.95,.12,1.8,0,2.05,0);binProp.visible=false;const grillProp=group(scene);for(let i of [-1,1])box(grillProp,'#728a8d',.15,1.9,.15,i*.9,.9,0);soft(grillProp,'#51696f',2.4,.45,2.3,0,1.9,0);for(let i=-2;i<=2;i++)box(grillProp,'#b5c4bc',.07,.10,2.2,i*.4,2.2,0);grillProp.visible=false;
@@ -7410,7 +7419,7 @@ const variants={
    "title": "Sand for the depot",
    "caller": "Earthworks",
    "goal": "Collect sand",
-   "desc": "Scoop sand into the truck three times. Then follow it to the depot.",
+   "desc": "Scoop sand into the truck three times. Then drive the truck or call the site driver.",
    "action": "Dig sand",
    "x": -322,
    "z": 160,
@@ -7424,7 +7433,7 @@ const variants={
     "bz": -80,
     "side": -1
    },
-   "deliver": "Follow the sand truck to the depot",
+   "deliver": "Deliver sand to the depot",
    "material": "sand",
    "color": "#d7a459",
    "cargo": "sand"
@@ -7433,7 +7442,7 @@ const variants={
    "title": "Gravel for the yard",
    "caller": "Earthworks",
    "goal": "Collect gravel",
-   "desc": "Load three scoops of gravel. Follow the truck to the yard.",
+   "desc": "Load three scoops of gravel. Choose who drives the loaded truck.",
    "action": "Dig gravel",
    "x": -322,
    "z": -160,
@@ -7867,32 +7876,21 @@ for(let id of buildingRoles)variants[id].forEach((v,i)=>{
 function siteVisibility(){
  for(let st of stations)st.visible=Math.abs(camera.position.x-st.position.x)<95&&Math.abs(camera.position.z-st.position.z)<45;
 }
-function machinePortrait(){
- const model=garageSpots.find(g=>g.id==='digger').o,studio=new T.Scene();
+function machinePortrait(id='digger'){
+ const model=garageSpots.find(g=>g.id===id).o,studio=new T.Scene();
  const lens=new T.PerspectiveCamera(33,1.76,.2,75),fill=new T.DirectionalLight('#fff5cf',2.58);
  fill.position.set(6,9,5);studio.background=new T.Color('#fff1ce');studio.add(model,fill,new T.HemisphereLight(0xfff9ef,0xb4c7db,1.9));
- lens.position.copy(model.position).add(new V(11,6.4,7));lens.lookAt(model.position.clone().add(new V(.2,2.45,0)));
+ lens.position.copy(model.position).add(id==='dump'?new V(-10,6.5,-9):new V(11,6.4,7));lens.lookAt(model.position.clone().add(new V(.2,2.45,0)));
  renderer.setSize(360,205,false);renderer.render(studio,lens);
  const uri=renderer.domElement.toDataURL('image/webp',.87);scene.add(model);return uri
 }
-window.siteAction=()=>{
- if(arrivalMission?.id!=='digger')return null;
- const pick=arrivalMission.stage==='pickup';
- return {step:pick?'dig':'unload',label:pick?'Load '+tripVariant.material:'Tip the truck',hold:true,progress:work?work.elapsed/work.duration:0}
-};
-window.sitePress=on=>{
- if(!on||phase!=='arrival'||arrivalMission?.id!=='digger')return;
- work={id:'digger',stage:arrivalMission.stage,elapsed:0,duration:arrivalMission.stage==='pickup'?13.2:4.4};
- phase='work';show('arrival',false);$('distance').textContent='';siteFill=carried?1:0
-};
-// A rear-hinged body on the city's three-axle chassis. Sand, gravel and soil
-// are kept in separate bays. The machine and truck work in parallel lanes.
-const haulFleet=[],tipBounds={front:4.42,rear:4.52,halfWidth:1.58};
-let haul=null;
-function createHauler(v){
- const o=CityFleet.create('dump'),dir=Math.sign(v.drop.z-v.z);
+window.siteAction=()=>arrivalMission&&['digger','dump'].includes(arrivalMission.id)?earthTask(arrivalMission):null;
+window.sitePress=on=>{if(on&&phase==='arrival'&&['digger','dump'].includes(arrivalMission?.id))startEarthAction(arrivalMission)};
+
+function createHauler(v,city=false){
+ const o=CityFleet.create('dump',city?'#007e83':undefined),dir=Math.sign(v.drop.z-v.z);
  scene.add(o);o.position.set(-320.13,.055,v.z+1+dir*1.59);o.rotation.y=-dir*PI/2;
- const driver=person('#774530','#ed8e32',1.23,'driver');
+ const driver=person('#774530','#ed8e32',1.23,'builder');driver.visible=false;
  driver.position.set(2.49,.313,.65);driver.rotation.y=PI/2;CityPeople.sit(driver);o.add(driver);
  const body=group(o,-4.18,1.62,0),gate=group(body,0,1.47,0),yellow='#eca629',edge='#ffca48';
  soft(body,'#555867',5.21,.19,2.89,2.57,0,0);
@@ -7921,18 +7919,19 @@ function createHauler(v){
  const flow=new T.InstancedMesh(new T.IcosahedronGeometry(.146,0),mat(v.color),180);
  flow.frustumCulled=false;flow.visible=false;scene.add(flow);
  const sample=new T.Object3D();
- function pour(u,fill){
-  const angle=.83*(smooth((u-.02)/.35)-smooth((u-.77)/.23));
-  body.rotation.z=angle;gate.rotation.z=-1.46*(smooth((u-.12)/.17)-smooth((u-.78)/.18));
+ function pour(u,fill,opening=1){
+  const angle=.83*opening*(smooth((u-.02)/.35)-smooth((u-.77)/.23));
+  body.rotation.z=angle;gate.rotation.z=-1.46*opening*(smooth((u-.12)/.17)-smooth((u-.78)/.18));
   const origin=new V(-1.48,1.43,0),end=new V(-4.18+4.49*Math.cos(angle),1.56+4.49*Math.sin(angle),0);
   piston.position.lerpVectors(origin,end,.5);piston.scale.y=origin.distanceTo(end);
   piston.quaternion.setFromUnitVectors(new V(0,1,0),end.sub(origin).normalize());
   load.visible=fill>.001;load.scale.y=fill;load.scale.x=.4+.6*fill;load.position.x=.065+2.46*load.scale.x;
-  flow.visible=u>.22&&u<.82;if(!flow.visible)return;
+  flow.visible=opening===1&&u>.22&&u<.82;if(!flow.visible)return;
   const spout=body.localToWorld(new V(-.06,.16,0));
   for(let i=0;i<flow.count;i++){
    const a=(i*.618+u*10)%1,spread=Math.sin(i*21.4);
-   sample.position.set(spout.x+(2.27+.49*spread)*a,spout.y+.28*spread-.64*a-1.03*a*a+.66*a*(1-fill),spout.z+1.14*Math.sin(i*7.4)+spread*.29*a);
+   const travel=(2.27+.49*spread)*a,lateral=1.14*Math.sin(i*7.4)+spread*.29*a,c=Math.cos(o.rotation.y),s=Math.sin(o.rotation.y);
+   sample.position.set(spout.x-travel*c+lateral*s,spout.y+.28*spread-.64*a-1.03*a*a,spout.z+travel*s+lateral*c);
    sample.scale.setScalar((.91+.39*Math.cos(i*14))*smooth((u-.22-.09*a)*19)*smooth((.72-u+.1*a)*18));
    sample.rotation.set(i,a*5,i*3);sample.updateMatrix();flow.setMatrixAt(i,sample.matrix)
   }
@@ -7940,92 +7939,530 @@ function createHauler(v){
  }
  pour(0,0);
  const h={o,dir,v,pour,load,progress:0,angle:0,amount:0,spin:0,done:false};
- haulFleet.push(h);return h
+ h.worker=driver;
+ h.recolor=color=>{
+  const a=new T.Color(color),tint=g.attributes.color;
+  for(let i=0;i<p.count;i++){const k=.88+.24*Math.sin(i*6.83);tint.setXYZ(i,a.r*k,a.g*k,a.b*k)}
+  tint.needsUpdate=true;flow.material=mat(color)
+ };
+ return h
 }
-function haulStart(m,v){
- const loaded=m.stage==='delivery';
- if(loaded&&haul?.v.index===v.index&&haul.amount>.999){haul.go=true;return}
- haul=haulFleet.find(k=>k.v.index===v.index&&(!k.done||k.home))||createHauler(v);
- haul.v=v;haul.home=false;haul.returning=0;haul.go=loaded;haul.ready=false;haul.done=false;
- haul.amount=loaded?1:0;haul.pour(0,haul.amount);
- if(loaded){
-  const q=lastHaulPosition(v,haul.dir);
-  if(q>0){haul.progress=q;setHaul(haul,q,true)}
+// Drive-over receiving pit. The raised machinery is outside the travel lane.
+// The moving parts use the stroke fraction as their clock, including on resume.
+function buildReceiver(v){
+ const origin=-315.8,Z=v.drop.z-1,root=group(heapGroup,origin,0,Z);
+ root.name='Receiving pit · '+v.material;
+ stations.push(root);
+ const steel='#445866',rim='#8fa5b3',shadow='#203441',gold='#ee9b17',yellow='#ffd259';
+ const start=.075,rise=3.55,run=5.27,angle=Math.atan2(rise,run),length=Math.hypot(run,rise);
+ const C=run/length,S=rise/length,level=.335;
+ const X=(t,n=0)=>start+run*t-n*S,Y=(t,n=0)=>level+rise*t+n*C;
+ const part=new T.Object3D(),tone=new T.Color();
+ const place=(obj,i,x,y,z,w,h,d,rz=0,rx=0,ry=0)=>{
+  part.position.set(x,y,z);part.rotation.set(rx,ry,rz,'ZXY');
+  part.scale.set(w,h,d);part.updateMatrix();obj.setMatrixAt(i,part.matrix)
+ };
+ if(!buildReceiver.parts){
+  const fixed=new T.Group(),beams=[],round=[];
+  function plank(c,x,y,z,w,h,d,a=0){beams.push([c,x,y,z,w,h,d,a])}
+  function wheel(c,x,y,z,r,d){round.push([c,x,y,z,r,d,r,0,PI/2])}
+  function brace(c,x,y,u,h,z,size){
+   plank(c,(x+u)*.5,(y+h)*.5,z,Math.hypot(u-x,h-y),size,size,Math.atan2(h-y,u-x))
+  }
+  function rail(c,t,n,z,len,h,d){plank(c,X(t,n),Y(t,n),z,length*len,h,d,angle)}
+  // The grate is a flush surface over a dark sloped pit. No physics body here.
+  const grate=surfaceMap(512,512,(g,w,h)=>{
+   g.fillStyle='#716d65';g.fillRect(0,0,w,h);
+   g.fillStyle='#c9b48d';g.fillRect(3,3,506,506);
+   g.fillStyle='#35434b';g.fillRect(9,9,494,494);
+   g.fillStyle='#101b22';g.fillRect(25,25,462,462);
+   for(let j=0;j<4;j++){
+    g.save();g.translate(256,256);g.rotate(j*PI*.5);g.translate(-256,-256);
+    g.fillStyle='#ffbb35';
+    for(let k=19;k<477;k+=34){
+     g.beginPath();g.moveTo(k,11);g.lineTo(k+17,11);
+     g.lineTo(k+28,23);g.lineTo(k+11,23);g.closePath();g.fill()
+    }
+    g.restore()
+   }
+   for(let j=0;j<34;j++){
+    g.fillStyle='#4e626b';g.fillRect(27+13.6*j,26,6.2,460);
+    g.fillStyle='#96a7ac';g.fillRect(27+13.6*j,26,2.1,460)
+   }
+   for(let j=0;j<9;j++){
+    const yy=26+j*56.7;
+    g.fillStyle='#182731';g.fillRect(25,yy,462,9);
+    g.fillStyle='#71848b';g.fillRect(25,yy,462,6);
+    g.fillStyle='#bac8c5';g.fillRect(25,yy,462,1.8)
+   }
+   for(let k=0;k<5;k++){
+    const x=26+113*k;
+    g.fillStyle='#36434a';g.fillRect(x,25,8,462);
+    g.fillStyle='#87999f';g.fillRect(x,25,5,462);
+    for(let j=0;j<=8;j++){g.fillStyle='#233341';g.beginPath();g.arc(x+3,29+j*56.7,2,0,2*PI);g.fill()}
+   }
+  });
+  const deck=new T.Mesh(new T.PlaneGeometry(7.38,7.64),new T.MeshStandardMaterial({map:grate,roughness:.87,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
+  deck.rotation.x=-PI/2;deck.position.set(-4.33,.032,0);deck.receiveShadow=true;fixed.add(deck);
+  // Access plates bridge the buried feeder to the tail roller.
+  plank(steel,-.44,.033,0,.72,.026,1.95);
+  for(let s of [-1,1])plank(gold,-.44,.053,.89*s,.72,.012,.086);
+  plank(shadow,1.645,.104,0,3.85,.18,2.08);
+  plank(rim,1.645,.212,0,3.85,.064,2.08);
+  plank(shadow,.31,.26,0,1.1,.081,1.51);
+  // Clearances follow the edge of this concrete foundation and its guard panels.
+  for(const s of [-1,1]){
+   const z=.91*s;
+   plank(steel,.32,.395,z,1.12,.36,.21);
+   plank(gold,.32,.595,z,1.12,.058,.22);
+   for(let t of [.265,.582]){
+    const x=X(t,-.34),height=Y(t,-.34)-.24;
+    plank(steel,x,.24+height/2,z,.167,height,.162);
+    plank(rim,x,.307,z,.39,.122,.24)
+   }
+   brace(steel,X(.265,-.34),.32,X(.582,-.34),Y(.582,-.34),z,.124);
+   brace(steel,X(.582,-.34),.32,X(.265,-.34),Y(.265,-.34),z,.097);
+   brace(steel,X(.582,-.34),1.0,X(.892,-.33),Y(.892,-.33),z,.132);
+   // Deep side stringers, roller brackets and folded spill guards.
+   rail(steel,.513,-.201,.836*s,1.026,.33,.127);
+   rail(rim,.51,-.358,.84*s,1.03,.055,.18);
+   rail(gold,.51,.083,.832*s,1.033,.28,.086);
+   rail(yellow,.51,.222,.832*s,1.036,.046,.14);
+   for(let j=0;j<8;j++){
+    const t=(j+.1)/7.22;
+    rail(gold,t,-.06,.897*s,.021,.522,.067);
+    wheel(rim,X(t,-.113),Y(t,-.113),.968*s,.056,.088)
+   }
+   for(const t of [0,1]){
+    wheel(steel,X(t,-.13),Y(t,-.13),.929*s,.222,.126);
+    wheel(gold,X(t,-.13),Y(t,-.13),1.009*s,.125,.082)
+   }
+   for(let j=0;j<5;j++){
+    const x=.18+.785*j;
+    plank(gold,x,.486,z,.058,.526,.063)
+   }
+   plank(gold,1.75,.768,z,3.25,.072,.086);
+   plank(gold,1.75,.544,z,3.25,.052,.059)
+  }
+  for(let j=0;j<=7;j++)wheel(j===7?gold:shadow,X(j/7,-.128),Y(j/7,-.128),0,.142,1.67);
+  rail(shadow,.5,-.018,0,1,.068,1.604);
+  rail('#29363c',.5,-.25,0,1,.049,1.54);
+  // Gearbox, finned drive motor and amber guards at the discharge end.
+  wheel('#1c7984',X(1,-.13),Y(1,-.13),-1.115,.276,.48);
+  for(let i=0;i<4;i++)wheel('#4f9ba2',X(1,-.13),Y(1,-.13),-1.04-.084*i,.29,.036);
+  wheel(steel,X(1,-.13),Y(1,-.13),-1.379,.242,.08);
+  for(let side of [-1,1]){
+   plank(steel,5.61,3.56,side*.749,.622,.62,.069,-.13);
+   plank(gold,5.62,3.86,side*.749,.727,.073,.084,-.13)
+  }
+  // A shared pair of instanced batches for all the stationary members.
+  const coat=new T.MeshStandardMaterial({roughness:.68,metalness:.14});
+  for(const [parts,shape] of [[beams,geom('box')],[round,new T.CylinderGeometry(1,1,1,12)]]){
+   const batch=new T.InstancedMesh(shape,coat,parts.length);
+   parts.forEach(([c,...dims],i)=>{place(batch,i,...dims);batch.setColorAt(i,tone.set(c))});
+   batch.castShadow=batch.receiveShadow=true;fixed.add(batch)
+  }
+  buildReceiver.parts=fixed
+ }
+ root.add(buildReceiver.parts.clone());
+ addBarrier({x:origin+1.645,z:Z,w:3.85,d:2.08});
+ const treads=new T.InstancedMesh(geom('box'),mat('#8da3a7'),13);
+ const material=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),mat(v.color),216);
+ for(let i=0;i<material.count;i++)material.setColorAt(i,tone.setScalar(.83+.23*Math.cos(i*1.43)));
+ for(const o of [treads,material]){
+  o.frustumCulled=false;o.instanceMatrix.setUsage(T.DynamicDrawUsage);root.add(o)
+ }
+ let prev=-1;
+ function stroke(u){
+  u=clamp(u,0,1);if(prev===u)return;prev=u;
+  const spin=clamp((u-.17)/.143,0,5.5);
+  for(let i=0;i<treads.count;i++){
+   const a=(i/treads.count+spin)%1;
+   place(treads,i,X(a,.048),Y(a,.048),0,.071,.075,1.49,angle)
+  }
+  treads.instanceMatrix.needsUpdate=true;
+  material.visible=u>.255&&u<.977;if(!material.visible)return;
+  // Material rises through the guarded throat, travels on the belt, then
+  // clears the head pulley and follows a ballistic arc into the bunker.
+  const pileHeight=.064+1.036*smooth((u-.46)/.48);
+  for(let i=0;i<material.count;i++){
+   const seed=i*.61803398875,belt=(seed+(u-.255)/.143)%(1.52);
+   const birth=u-.143*belt,side=.564*Math.sin(i*13.267),height=.119+.12*(1-side*side*3.07)+.069*Math.cos(i*3.223);
+   const release=smooth((birth-.255)/.046)*smooth((.765-birth)/.056);
+   const falling=belt>1,f=clamp((belt-1)/.51,0,1);
+   const x=falling?X(1,height)+f*(1.181+.263*Math.cos(7.13*i)):X(belt,height);
+   const y=falling?Y(1,height)+.641*f-(Y(1,height)+.64-pileHeight*(1.83-.53*Math.abs(side)))*f*f:Y(belt,height);
+   const size=(.118+.049*Math.sin(i*1.83))*release*smooth(belt*7)*smooth((1-f)*12);
+   place(material,i,x,y,side*(1+.27*f),size*(falling?1.04:1.48),size,size*1.22,angle+f*4.9,i+f*5.7,i*.313)
+  }
+  material.instanceMatrix.needsUpdate=true
+ }
+ stroke(0);
+ return stroke
+}
+
+// Off-lane aggregate tower. Retract the loading arm between transfers so the
+// neighbouring lift bay and the full through lane are open to tall vehicles.
+function buildFillPlant(){
+ const root=group(heapGroup,-335,0,-200),steel='#374d5d',galv='#8ea6af',edge='#cbd9d5',blue='#207785',amber='#ec9926',cream='#f3ebcd';
+ root.name='Aggregate loading tower';stations.push(root);
+ const sample=new T.Object3D(),tint=new T.Color();
+ function at(mesh,i,x,y,z,w,h,d,a=0,b=0,c=0){
+  sample.position.set(x,y,z);sample.scale.set(w,h,d);sample.rotation.set(a,b,c);
+  sample.updateMatrix();mesh.setMatrixAt(i,sample.matrix)
+ }
+ function frame(parent,parts){
+  const o=new T.InstancedMesh(geom('box'),new T.MeshStandardMaterial({roughness:.73,metalness:.17}),parts.length);
+  parts.forEach(([color,...pose],i)=>{at(o,i,...pose);o.setColorAt(i,tint.set(color))});
+  o.receiveShadow=o.castShadow=true;parent.add(o)
+ }
+ const parts=[
+  ['#968d7b',0,.128,0,3.72,.23,3.56],
+  [galv,0,.278,0,3.72,.085,3.56],
+  [steel,0,6.81,0,3.64,.21,3.42],
+  [blue,0,1.58,0,2.85,2.47,2.68],
+  [edge,1.446,1.51,0,.063,2.16,2.34],
+  [blue,1.5,1.46,-.57,.058,1.82,1.02],
+  [blue,1.5,1.46,.57,.058,1.82,1.02],
+  [steel,0,7.13,0,1.65,.56,1.64]
+ ];
+ for(let i=0;i<6;i++)parts.push([galv,1.54,1.06+i*.134,.57,.043,.058,.76]);
+ for(const s of [-1,1]){
+  for(const j of [-1,1]){
+   parts.push([steel,1.58*s,3.58,1.46*j,.22,6.56,.22],[galv,1.58*s,.459,1.46*j,.426,.262,.46]);
+   for(let k=0;k<3;k++)parts.push([amber,1.58*s,.82+k*.42,1.46*j,.229,.21,.229])
+  }
+  parts.push([galv,0,3,1.46*s,3.47,.16,.15],[galv,0,5.26,1.46*s,3.47,.16,.15],
+             [steel,0,4.09,1.46*s,3.8,.115,.112,0,0,s*.614],
+             [steel,0,4.09,1.46*s,3.8,.115,.112,0,0,-s*.614],
+             [galv,1.58*s,3,0,.15,.16,3.14],[galv,1.58*s,5.26,0,.15,.16,3.14],
+             [amber,0,6.875,1.72*s,3.61,.186,.071],
+             [amber,1.824*s,6.875,0,.068,.186,3.49]);
+  for(let j=-1;j<=1;j++)parts.push([amber,1.64*j,7.36,s*1.61,.066,.89,.066]);
+  parts.push([amber,0,7.83,s*1.61,3.34,.077,.077],[amber,0,7.47,s*1.61,3.34,.063,.058])
+ }
+ // Recessed steel storage hopper and service hatch between the columns.
+ const profile=[[.42,3.01],[.42,3.45],[1.335,4.89],[1.38,4.97],[1.38,6.43],[1.44,6.48],[1.44,6.71]];
+ const vessel=new T.Mesh(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),28),mat(cream));
+ vessel.castShadow=vessel.receiveShadow=true;root.add(vessel);
+ for(let y of [5.01,6.43])cyl(root,blue,1.418,.156,0,y,0);
+ cyl(root,galv,.458,.16,0,3.42,0);
+ for(let side of [-1,1])parts.push([galv,-1.705,3.59,side*.39,.079,6.58,.079]);
+ for(let k=0;k<15;k++)parts.push([edge,-1.71,.582+.408*k,0,.068,.064,.82]);
+ frame(root,parts);
+ addBarrier({x:-335,z:-200,w:3.72,d:3.56});
+ const board=sign(root,'AGGREGATE','LOADING BAY',blue,1.727,5.79,0,3.23,.95);
+ board.rotation.y=PI/2;
+ // Slewing telescopic conveyor: nested housings, moving counterweight arm
+ // and a telescoping, rubber-lined loading sleeve at the head.
+ cyl(root,steel,.818,.28,0,7.51,0);cyl(root,amber,.752,.15,0,7.696,0);
+ const jib=group(root,0,7.94,0),sleeves=[];
+ frame(jib,[[blue,-.63,0,0,1.86,.77,1.32],[amber,-1.49,0,0,.22,.94,1.38],[steel,-.35,.492,0,1.72,.19,1.06]]);
+ for(let j=0;j<4;j++){
+  const g=group(jib),w=1.12-j*.13,h=.67-j*.09;
+  sleeves.push(g);
+  const brace=[[j%2===0?blue:galv,1.324,0,0,2.78,h,w],
+               [steel,1.314,h*.5,0,2.82,.076,w],
+               [amber,2.66,0,0,.15,h+.08,w+.068]];
+  for(const side of [-1,1]){
+   brace.push([cream,1.26,.013,w*.503*side,2.24,.055,.027]);
+   for(let k=0;k<3;k++)brace.push([steel,.23+k*.76,0,w*.51*side,.056,h,.053])
+  }
+  frame(g,brace)
+ }
+ const head=group(jib);
+ cyl(head,amber,.54,.392,0,0,0);cyl(head,steel,.48,.27,0,-.295,0);
+ const boot=group(head,0,-.37,0),shoe=group(head);
+ cyl(boot,'#303d46',.344,1,0,-.5,0);
+ for(let j=0;j<10;j++)cyl(boot,galv,.363,.045,0,-.072-.095*j,0);
+ const cone=new T.Mesh(new T.CylinderGeometry(.409,.292,.492,24,1,true),new T.MeshStandardMaterial({color:amber,side:T.DoubleSide}));
+ cone.position.y=-.221;cone.castShadow=true;shoe.add(cone);
+ cyl(shoe,'#293336',.294,.065,0,-.405,0);
+ const rock=new T.MeshStandardMaterial({color:'#cc9d56',flatShading:true,roughness:1});
+ const stream=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),rock,154);
+ stream.instanceMatrix.setUsage(T.DynamicDrawUsage);stream.frustumCulled=false;
+ for(let i=0;i<stream.count;i++)stream.setColorAt(i,tint.setScalar(.873+.208*Math.cos(i*8.2)));
+ root.add(stream);
+ const centre=new V(),axis=new V(),delta=new V();
+ function feed(o,u,color){
+  u=o?clamp(u,0,1):0;
+  if(color!=null)rock.color.set(color);
+  if(o)root.worldToLocal(o.localToWorld(centre.set(-1.6,3.25,0)));
+  else centre.set(7.82,3.25,0);
+  const reach=Math.hypot(centre.x,centre.z),extend=smooth(u/.155)-smooth((u-.922)/.078);
+  const lower=smooth((u-.102)/.087)-smooth((u-.914)/.051);
+  const length=2.63+(reach-2.63)*extend;
+  jib.rotation.y=-Math.atan2(centre.z,centre.x)*extend;
+  for(let j=0;j<4;j++)sleeves[j].position.x=j*(length-2.63)/3;
+  head.position.x=length;
+  const bell=.34+lower*(7.94-centre.y-2.23);
+  boot.scale.y=bell;shoe.position.y=-.37-bell;
+  stream.visible=u>.18&&u<.919;if(!stream.visible)return;
+  // The gate releases the last stone before the nozzle retracts. Derive all
+  // particle ages from progress so releasing R stops the belt and material.
+  root.worldToLocal(shoe.localToWorld(axis.set(0,-.456,0)));
+  const height=centre.y-1.484+1.436*smooth((u-.26)/.65);
+  const fallTime=.086*Math.sqrt(Math.max(.04,axis.y-height)/2.8);
+  for(let i=0;i<stream.count;i++){
+   const a=(i*.61803399+u/.086)%1,birth=u-a*fallTime;
+   const f=smooth((birth-.18)*36)*smooth((.839-birth)*27);
+   const radius=(.072+.06*(1+Math.cos(i*26.18))*.5)*f;
+   const theta=i*2.4,spread=(.043+.133*(.5+.5*Math.sin(i*9.046)))*(1+1.6*a*a);
+   delta.set(axis.x+Math.cos(theta)*spread,axis.y-(axis.y-height+.08*Math.cos(i*4))*a*a,axis.z+Math.sin(theta)*spread);
+   at(stream,i,delta.x,delta.y,delta.z,radius,radius*1.17,radius*.9,i+5*a,3*a+i*.66,i*.891)
+  }
+  stream.instanceMatrix.needsUpdate=true
+ }
+ feed(null,0);return feed
+}
+
+// The bed and cab stay attached to one chassis whether the operator or the child drives.
+const receivers=variants.digger.map(buildReceiver),fillPlant=buildFillPlant();
+const lanes=-320.13,jobTruck=id=>id==='tipper'||id==='dump',siteRole=id=>id==='tipper'||id==='digger';
+let haul=null,municipal=null,driverJob=null,swapGoal=null;
+const fleetTruck=()=>rideId==='dump'?municipal:haul;
+const loadPos=v=>({x:lanes,z:v.z+1+Math.sign(v.drop.z-v.z)*1.59,h:-Math.sign(v.drop.z-v.z)*PI/2});
+function material(h,v){
+ h.v=v;h.dir=Math.sign(v.drop.z-v.z);
+ h.recolor(v.color);
+}
+function newTruck(v,city=false){
+ const h=createHauler(v,city),id=city?'dump':'tipper';
+ const a=city?{x:17.5,z:108.25,h:PI}:loadPos(v);
+ const spot={id,homeX:a.x,homeZ:a.z,homeH:a.h,x:a.x,z:a.z,o:h.o};
+ Object.assign(h,{id,spot,phase:city?'loaded':'loading',amount:+city,stroke:0,dig:0,ready:false,angle:0});
+ garageSpots.push(spot);
+ setSuspension(h.o,a.x,a.z,a.h);h.pour(0,h.amount);return h
+}
+function truckRecord(h){
+ if(!h)return;
+ const p=h.o.position;
+ return {index:h.v.index,x:p.x,z:p.z,h:h.o.rotation.y,phase:h.phase,stroke:h.stroke,dig:h.dig,fill:h.amount,auto:h===haul&&driverJob?{...driverJob}:null}
+}
+function restoreTrucks(s){
+ for(const key of ['dump','tipper']){
+  const r=s.trucks?.[key];if(!r||![r.x,r.z,r.h,r.fill].every(Number.isFinite)||!Number.isInteger(r.index)||r.index<0||r.index>=3||!['return','loaded','done','loading'].includes(r.phase))continue;
+  const v=pickVariant('digger',r.index);
+  if(!v)continue;
+  const h=key==='dump'?municipal:(haul=newTruck(v));
+  material(h,v);
+  Object.assign(h,{phase:r.phase,dig:r.dig||0,stroke:r.stroke||0,amount:clamp(r.fill,0,1),done:r.phase==='done'});
+  h.spot.x=r.x;h.spot.z=r.z;setSuspension(h.o,r.x,r.z,r.h);
+  // A manual delivery can be left for free drive after Continue.
+  // Restore its remaining load, but keep hydraulics parked until R is held at the grate.
+  h.pour(0,h.amount);
+  if(r.auto&&key==='tipper'){driverJob=r.auto;h.worker.visible=true}
+  if(h.phase==='loaded'&&h.stroke){
+   if(r.auto)tipStep(h,h.stroke);
+   else heaps[h.v.index].end.scale.y=.064+1.036*smooth((h.stroke-.46)/.48)
+  }else if(h.phase==='loading'&&key==='dump'&&h.dig){h.load.position.x=2.58}
  }
 }
-function lastHaulPosition(v,dir){
- const start=v.z+1+dir*1.59;
- return Math.min(Math.abs(v.z-v.drop.z)+14,Math.max(0,(z-start)*dir+14))
+function truckMeasure(h){
+ if(!h)return null;
+ return {id:h.id,vehicle:h.o.id,x:h.o.position.x,z:h.o.position.z,angle:h.o.rotation.y,fill:h.amount,scoops:Math.round(3*h.amount),tip:h.angle,source:heaps[h.v.index].start.scale.y,store:heaps[h.v.index].end.scale.y,ready:h.ready,done:h.done,phase:h.phase,auto:!!(h===haul&&driverJob),material:h.v.material,driver:h.worker.visible||!!h.o.userData.driver?.visible}
 }
-function setHaul(h,p,resuming=false){
- const {o,v,dir}=h,first=v.z+1+dir*1.59,end=v.drop.z-1,r=3.38,drive=(end-first)*dir+r;
- const a=Math.min(PI/2,Math.max(0,p-drive)/r),yaw=-dir*(PI/2+a);
- const px=-320.13+.36*smooth((p-drive+30)/27)+r*(1-Math.cos(a));
- const pz=first+dir*(Math.min(drive,p)-r*Math.sin(a));
- const bounds=envelope(o,tipBounds,yaw,px,pz);
- if(!resuming&&garageSpots.some(g=>overlaps(bounds,envelope(g.o,footHull(g)),.09)))return;
- h.spin+=o.position.distanceTo(new V(px,.055,pz))*(a>0?-1:1)/.76;
- o.position.set(px,.055,pz);o.rotation.y=yaw;
- for(const w of o.userData.wheels)w.inner.rotation.z=h.spin;
- h.progress=p;h.ready=a>=PI/2-.001;
+function haulState(){return truckMeasure(fleetTruck())}
+function bayReady(h){
+ const goal=loadPos(h.v),p=h.o.position;
+ return Math.abs(p.x-goal.x)<1.15&&Math.abs(p.z-goal.z)<1.7&&Math.abs(Math.cos(h.o.rotation.y))<.29
 }
-// Leave the bunker, use the empty return lane and loop around the source bay.
-function sendEmptyTruck(h,dt){
- if(h.home)return;
- const {dir,v,o}=h,origin=v.drop.z-1,dest=v.z+1+dir*1.59,D=(origin-dest)*dir;
- const u=(h.returning||0)+dt*((h.returning||0)<12||(h.returning||0)>D-9?4.5:10.8);
- let px,pz,yaw;
- const radius=3.74,first=radius*PI/2,turn=2.53;
- if(u<first){
-  const a=u/radius;
-  px=-316.39-radius*Math.sin(a);
-  pz=origin-dir*radius*(1-Math.cos(a));yaw=-dir*(PI+a)
- }else if(u<first+D-radius){
-  const d=u-first+radius,k=smooth((d-radius)/23);
-  px=-320.13+2*turn*k;
-  pz=origin-dir*d;
-  yaw=-dir*1.5*PI-dir*.294*Math.sin(k*PI)
- }else{
-  const a=Math.min(PI,(u-first-D+radius)/turn);
-  px=-320.13+turn*(1+Math.cos(a));pz=dest-dir*turn*Math.sin(a);
-  yaw=dir*(PI/2+a)
- }
- const box=envelope(o,tipBounds,yaw,px,pz);
- if(garageSpots.some(g=>overlaps(box,envelope(g.o,footHull(g)),.16))||mode==='walk'&&overlaps(box,{x,z,radius:1.4}))return;
- h.spin+=o.position.distanceTo(new V(px,.055,pz))/.76;
- o.position.set(px,.055,pz);o.rotation.y=yaw;
- for(const w of o.userData.wheels)w.inner.rotation.z=-h.spin;
- h.returning=u;
- if(u>=first+D-radius+turn*PI){h.home=true;h.progress=0}
-}
-function haulTick(dt){
- for(const k of haulFleet)if(k.done&&phase!=='reward')sendEmptyTruck(k,dt);
- if(!haul?.go||haul.done||haul.ready||active?.id!=='digger')return;
- const h=haul,limit=lastHaulPosition(h.v,h.dir);
- if(limit>h.progress)setHaul(h,Math.min(limit,h.progress+dt*(h.progress>Math.abs(h.v.z-h.v.drop.z)-4?3.2:13.1)))
-}
-function haulState(){
- if(!haul)return null;
- const h=haul;
- return {x:h.o.position.x,z:h.o.position.z,angle:h.o.rotation.y,fill:h.amount,scoops:Math.round(3*h.amount),tip:h.angle,source:heaps[h.v.index].start.scale.y,store:heaps[h.v.index].end.scale.y,ready:h.ready,done:h.done}
+function tipStep(h,u){
+ h.stroke=u;
+ siteFill=h.amount=1-smooth((u-.23)/.49);
+ h.pour(u,h.amount);
+ h.angle=smooth((u-.02)/.35)-smooth((u-.77)/.23);
+ receivers[h.v.index](u);
+ heaps[h.v.index].end.scale.y=.064+1.036*smooth((u-.46)/.48);
+ if(u>=1){h.phase='done';h.done=true;h.stroke=h.dig=0;h.ready=false;carried=false}
 }
 function digCycle(m,pick,u){
- const v=tripVariant,pair=heaps[v.index],h=haul;
- if(pick){
+ const v=tripVariant,pair=heaps[v.index],h=fleetTruck();
+ if(!pick){tipStep(h,u);return}
+ if(rideId==='dump'){
+  h.dig=u;siteFill=h.amount=smooth((u-.26)/.65);
+  h.pour(0,h.amount);h.load.position.x=2.58;fillPlant(h.o,u,v.color);
+ }else{
+  h.dig=u;
   const k=Math.min(2,Math.floor(u*3)),f=3*u-k,unload=f>=.5;
-  const pile=(k+smooth((f-.2585)/.0525))/3;
-  const count=(k+smooth((f-.755)/.072))/3;
+  const pile=(k+smooth((f-.2585)/.0525))/3,count=(k+smooth((f-.755)/.072))/3;
   const anchor=unload?h.o.localToWorld(new V(-1.59+(k-1)*.51,2.43+.38*k,0)):new V(m.bx+1.32,1.09-.49*pile,m.z+1);
   actor.userData.dig(actor.worldToLocal(anchor),f*2-(unload?1:0),unload,v.color);
-  pair.start.scale.y=1-.74*pile;siteFill=h.amount=count;h.pour(0,count)
- }else{
-  const emptied=smooth((u-.23)/.49);
-  siteFill=h.amount=1-emptied;h.pour(u,h.amount);
-  h.angle=smooth((u-.02)/.35)-smooth((u-.77)/.23);
-  pair.end.scale.y=.064+1.036*smooth((u-.31)/.5);
-  if(u>=1){h.done=true;h.home=false}
+  pair.start.scale.y=1-.74*pile;siteFill=h.amount=count;h.pour(0,count);
+  if(u>=1)actor.userData.filled(false,v.color)
  }
- if(u>=1){carried=pick;actor.userData.filled(false,v.color)}
+ if(u>=1){h.phase='loaded';h.ready=false;h.dig=0;carried=true}
+}
+function nextMaterial(h){
+ const v=pickVariant('digger',(h.v.index+1)%3);
+ material(h,v);h.done=false;h.phase=h===municipal?'loading':'return';
+ h.dig=h.stroke=h.angle=h.amount=0;h.pour(0,0);h.ready=false;
+ if(h===haul)heaps[v.index].start.scale.y=1
+}
+function startEarth(id,memo){
+ const city=id==='dump';
+ delete pausedTrips[id];if(!city){delete pausedTrips.tipper;delete pausedTrips.digger}
+ if(!city&&!haul){
+  const v=pickVariant('digger',memo?.variant??null);
+  haul=newTruck(v);
+  if(memo?.stage==='delivery'){haul.phase='loaded';haul.amount=1;haul.pour(0,1)}
+ }
+ const h=city?municipal:haul;
+ if(h.done)nextMaterial(h);
+ if(!city&&h.phase!=='loaded')h.phase=bayReady(h)?'loading':'return';
+ swapGoal=null;lastNear=null;nextCall=null;arrivalMission=null;bay=null;
+ tripVariant=h.v;siteFill=h.amount;carried=h.phase==='loaded';
+ if(!city&&(!jobTruck(id)&&h.phase!=='loading'||id==='tipper'&&h.phase==='loading')){
+   return requestSwap(id==='tipper'?'digger':'tipper')
+ }
+ const pick=h.phase==='loading',moving=h.phase==='return';
+ active=stageFor(city?'dump':'digger',pick?'pickup':moving?'return':'delivery',h.v);
+ if(city&&pick)Object.assign(active,{x:-322,z:-200,bx:-335,bz:-200,side:-1,caller:'Quarry hopper',goal:'Collect '+h.v.material,desc:'Park under the loading arm and hold R to fill the bed.'});
+ else if(moving)Object.assign(active,{stage:'return',...loadPos(h.v),goal:'Park at the '+h.v.material+' bank'});
+ else if(!pick)active.goal='Deliver '+h.v.material;
+ driveHUD();configureStage();updateTripUI();show('shift',true);$('shift').textContent='Free drive';
+}
+function requestSwap(id){
+ swapGoal=id;active=arrivalMission=null;route=[];bay=null;work=null;target.visible=false;resetInputs();speed=0;
+ phase='drive';show('arrival',false);$('hud').classList.remove('visiting');driveHUD();show('shift',true);$('shift').textContent='Free drive';
+ show('routeArrow',false);
+ setJobUI(id==='digger'?'Truck parked':canSendDriver()?'Three scoops aboard':haul.phase==='loaded'?'Finish the delivery':'Move the empty truck',id==='digger'?'Get out · Find the excavator':canSendDriver()?'Get out to drive, or send driver':'Get out · Find the truck','digger');
+ persist();ping()
+}
+function focusTruck(id){
+ let spot=garageSpots.find(g=>g.id===id);if(!spot)return;
+ guideTo(spot);lastExit=null;
+}
+function truckBay(m){
+ if(m.stage==='return')return loadPos(haul.v);
+ const dir=Math.sin(heading)>0?-1:1;
+ return {x:lanes,z:tripVariant.drop.z-1+5.3*dir,h:-dir*PI/2}
+}
+function truckTick(dt){
+ if(driverJob)operatorStep(dt);
+ if(swapGoal&&phase==='drive'&&rideId==='tipper'&&haul.phase==='loading'&&!bayReady(haul)){
+  haul.phase='return';startEarth('tipper')
+ }
+}
+function finishEarth(){
+ if(rideId==='dump'){
+  phase='drive';resetInputs();show('arrival',false);$('hud').classList.remove('visiting');
+  startEarth('dump');persist();ping()
+ }
+ else requestSwap('tipper')
+}
+function parkEarth(){
+ if(active.stage==='return'){
+  haul.phase='loading';haul.ready=false;requestSwap('digger');return
+ }
+ if(active.stage==='delivery')fleetTruck().ready=true;
+ arrive(active)
+}
+function earthTask(m){
+ const pick=m.stage==='pickup',h=fleetTruck(),city=rideId==='dump';
+ return {step:pick?'dig':'unload',label:pick?'Load '+tripVariant.material:'Tip the truck',hold:true,progress:work?work.elapsed/work.duration:pick?h.dig:h.stroke}
+}
+function startEarthAction(m){
+ const pick=m.stage==='pickup',duration=pick?rideId==='dump'?5.6:13.2:5.8;
+ const h=fleetTruck();
+ if(!pick&&!h.ready)return;
+ work={id:m.id,stage:m.stage,elapsed:(pick?h.dig:h.stroke)*duration,duration,relift:(pick?rideId==='dump'&&h.dig>0:h.stroke>0)?1.15:0};
+ phase='work';show('arrival',false);$('distance').textContent='';siteFill=h.amount
+}
+function yardCamera(m,portrait){
+ const pick=m.stage==='pickup',d=fleetTruck().dir;
+ const k=portrait?Math.max(1.18,(pick?.857:.972)*innerHeight/innerWidth):1;
+ if(pick&&rideId==='dump'){
+  cam.set(-320,8.6*k,-200+10.6*k);look.set(-329,portrait?1.5:3,-200)
+ }else if(pick){
+  cam.set(-324.5,11.45*k,m.z+1+d*16.4*k);look.set(-327.14,portrait?-.36:1.72,m.z+1)
+ }else{
+  const Z=fleetTruck().v.drop.z-1,sg=Math.sin(heading)>0?-1:1;
+  cam.set(-318.8,10.6*k,Z-sg*15.7*k);look.set(-315.65,portrait?-.54:1.62,Z+sg*2.3)
+ }
+}
+
+// The crew take the load only after an explicit dispatch from the excavator.
+// Once the player has moved a load away from its bank, only its own driver can finish that delivery.
+function canSendDriver(){
+ return haul?.phase==='loaded'&&haul.amount===1&&!haul.stroke&&bayReady(haul)
+}
+function dispatchOperator(){
+ if(rideId!=='digger'||swapGoal!=='tipper'||!canSendDriver()||driverJob)return;
+ resetInputs();speed=0;swapGoal=null;phase='work';show('exitRide',false);show('shift',false);
+ active=stageFor('digger','delivery',haul.v);
+ driverJob={leg:'board',elapsed:0,speed:0};
+ setJobUI('Site driver','Taking your load to the store','dump');persist()
+}
+function operatorCamera(portrait){
+ const a=driverJob,h=haul,p=h.o.position;
+ if(a.leg==='tip'){
+  const Z=h.v.drop.z-1,sign=Math.sin(h.o.rotation.y)>0?-1:1,k=portrait?Math.max(1.14,.975*innerHeight/innerWidth):1;
+  cam.set(-318.8,10.6*k,Z-sign*15.7*k);look.set(-315.65,portrait?-.54:1.62,Z+sign*2.3);return
+ }
+ const dir=h.dir,zoom=portrait?1.36:1;
+ cam.set(p.x+7*zoom,7*zoom,p.z-dir*13*zoom);look.set(p.x,1.55,p.z+dir*1.36);
+}
+function operatorStep(dt){
+ const a=driverJob,h=haul;if(!h||!a||rideId!=='digger'||actor===h.o)return;
+ a.elapsed+=dt;
+ $('hud').classList.add('visiting');
+ const o=h.o,p=o.position;
+ if(a.leg==='board'||a.leg==='leave'){
+  const entering=a.leg==='board',k=Math.min(1,a.elapsed/2.2),u=entering?k:1-k;
+  const side=Math.sin(o.rotation.y)>0?1:-1;
+  const worker=storyNPC.digger;
+  const frame=doorFrame(h.spot);
+  const stepAt=v=>framePoint(frame,2.65-1.16*(1-v),side*(1.13+4.9*(1-smooth((v-.04)/.86))));
+  const local=stepAt(u),next=stepAt(u+(entering?.005:-.005));
+  worker.visible=u<.78;h.worker.visible=!worker.visible;
+  worker.position.set(local.x,.06+1.21*smooth((u-.59)/.33),local.z);
+  worker.rotation.y=Math.atan2(next.x-local.x,next.z-local.z);
+  CityPeople.pose(worker,t,2.1);
+  CityFleet.door(o,smooth(u/.36)*(1-smooth((u-.71)/.29)),side);
+  if(k<1)return;
+  if(entering){a.leg='go';a.elapsed=0;setJobUI('Delivery underway','The driver is taking the load','dump')}
+  else{
+   worker.visible=false;driverJob=null;$('hud').classList.remove('visiting');show('exitRide',true);
+   if(a.blocked){active=null;requestSwap('tipper');setJobUI('Lane blocked','F · Drive the truck around it','dump');return}
+   h.phase='loading';material(h,pickVariant('digger',(h.v.index+1)%3));
+   h.dig=h.stroke=h.amount=0;h.done=false;
+   // The operator has placed the empty bed for the next material.
+   $('distance').textContent='';setJobUI('Truck parked','Ready for the next load','dump');
+   markBuilt('digger',active);pausedTrips.digger={stage:'pickup',variant:h.v.index};
+   reward3('Load delivered!','The crew delivered your '+tripVariant.material+'. The truck is ready at the next bank.')
+  }
+  return
+ }
+ if(a.leg==='tip'){
+  const u=clamp(a.elapsed/5.8,0,1);
+  tipStep(h,u);setJobUI('Tipping the load',Math.round((1-h.amount)*100)+'% unloaded','dump');
+  if(u>=1){a.leg='return';a.elapsed=0;setJobUI('Empty truck','Returning to the next bank','dump')}
+  return
+ }
+ const next=loadPos(variants.digger[(h.v.index+1)%3]);
+ const dest=a.leg==='go'?h.v.drop.z-1-5.3*Math.sign(Math.sin(o.rotation.y)):next.z;
+ const left=dest-p.z;
+ if(Math.abs(left)<.003){a.leg=a.leg==='go'?'tip':'leave';a.elapsed=a.speed=0;return}
+ a.speed=Math.min(15,a.speed+7.4*dt,Math.sqrt(14*Math.abs(left)));
+ const dz=Math.sign(left)*Math.min(Math.abs(left),dt*a.speed),dx=clamp(lanes-p.x,-Math.abs(dz)*.12,Math.abs(dz)*.12);
+ if(!canDrive(o,p.x+dx,p.z+dz,o.rotation.y)){
+  a.speed=0;a.wait=(a.wait||0)+dt;
+  if(a.wait>2){a.blocked=true;a.leg='leave';a.elapsed=0}
+  return
+ }
+ a.wait=0;h.spot.x=p.x+dx;h.spot.z=p.z+dz;setSuspension(o,h.spot.x,h.spot.z,o.rotation.y);
+ for(const w of o.userData.wheels||[])w.inner.rotation.z+=dz*Math.sin(o.rotation.y)/.76;
+ $('distance').textContent=Math.round(Math.abs(left))+' m'
+}
+
+municipal=newTruck({...variants.digger[2],index:2},true);
+box(scene,'#938d84',15.37,.08,6.44,17.13,.118,108.28);
+for(const dz of [-3.17,3.17])box(scene,'#fff4d9',15.5,.037,.17,17.13,.174,108.28+dz);
+box(scene,'#fff4d9',.17,.04,6.48,24.71,.174,108.28);
+for(const dz of [-1.65,1.65]){
+ box(scene,'#f6ac33',.43,.26,2.2,23.65,.27,108.28+dz);
+ for(const t of [-1,1])box(scene,'#343a42',.46,.28,.39,23.65,.28,108.28+dz+t*.53)
 }
 
 // A half-round telescopic trough and a moving, wet layer within the form.
@@ -8149,19 +8586,24 @@ let selectedJob=null,walkGoal=null,walkFromHome=true,walkPath=[],boarding=null,m
 let v3save=null;
 function pickVariant(id,index=null){let a=variants[id];if(!a)return null;let i=index??((variantCounts[id]||0)%a.length);if(index===null){variantCounts[id]=(variantCounts[id]||0)+1;try{vault.setItem('littlecity.variants3',JSON.stringify(variantCounts))}catch{}}return {...a[i],index:i}}
 function stageFor(id,stage,v){let base=byId(id);if(!v)return base;return stage==='pickup'?{...base,...v,stage,variant:v.index}: {...base,...(v.drop||{}),stage:'delivery',variant:v.index,goal:v.deliver||'Return to station'}}
-function cleanExtras(){handling=null;freight=null;clearRider();clearIncident();loadMixer(null);batchStatus=null;extraCount=0;guestPilot.visible=false;for(const o of collections)o.visible=false;hose.obj.visible=waterJet.obj.visible=false;spray.visible=false;parkHelper.visible=false;picnicHelper.visible=false;Object.values(pickupNPC).forEach(o=>o.visible=false);binProp.visible=false;grillProp.visible=false;batchHopper.visible=false;jobCable.visible=false;workCargo.visible=false;slab.visible=false;pour.visible=false;trafficFlow.stopPatrol();playfulPerson.visible=false;work=null;follow=null;carried=false;drillOut=true;drill.visible=false;Object.values(props).forEach(o=>o.visible=false)}
+function cleanExtras(){if(rideId==='dump')fillPlant(null,0);handling=null;freight=null;clearRider();clearIncident();loadMixer(null);batchStatus=null;extraCount=0;guestPilot.visible=false;for(const o of collections)o.visible=false;hose.obj.visible=waterJet.obj.visible=false;spray.visible=false;parkHelper.visible=false;picnicHelper.visible=false;Object.values(pickupNPC).forEach(o=>o.visible=false);binProp.visible=false;grillProp.visible=false;batchHopper.visible=false;jobCable.visible=false;workCargo.visible=false;slab.visible=false;pour.visible=false;trafficFlow.stopPatrol();playfulPerson.visible=false;work=null;follow=null;carried=false;drillOut=true;drill.visible=false;Object.values(props).forEach(o=>o.visible=false)}
 function configureStage(){if(!active)return;extraCount=0;guestPilot.visible=false;for(const o of collections)o.visible=false; if(business[active.id])cargoStop(active,active.stage==='pickup');
 if(!tripVariant){target.visible=true;target.position.set(active.x,0,active.z);updateRoute();return}let v=tripVariant,m=active;prepareRider(m,v);target.visible=true;target.position.set(m.x,0,m.z);updateRoute();for(const job of buildingRoles)storyNPC[job].visible=false;
 if(buildingRoles.includes(m.id)){
  const worker=storyNPC[m.id];worker.visible=true;worker.position.set(m.bx-.75,.04,m.z-5.35);worker.rotation.y=1.02;
  if(m.id==='digger'){
-  carried=m.stage==='delivery';siteFill=+carried;actor.userData.filled(false,v.color);
-  haulStart(m,v);heaps[v.index].start.scale.y=carried?.26:1;heaps[v.index].end.scale.y=.064;
+  carried=m.stage==='delivery';siteFill=haul.amount;
+  if(rideId==='digger')actor.userData.filled(false,v.color);
+  heaps[v.index].start.scale.y=carried?.26:1-.74*haul.amount;
   if(carried)worker.position.set(-310.54,.04,m.z-6.75)
  }
  if(m.id==='mixer'&&m.stage==='delivery')foundations[m.variant].finished.visible=false;
  if(m.id==='crane'&&m.stage==='delivery'){const prev=builtSites.get('crane-'+m.variant);if(prev)prev.visible=false}
 }
+if(m.id==='dump'||m.id==='digger'){
+  if(m.stage==='delivery')heaps[v.index].end.scale.y=.064+1.036*smooth((fleetTruck().stroke-.46)/.48);
+  if(m.id==='dump'){const b=storyNPC.dump;b.visible=true;b.position.set(-311,.04,m.z-6.75)}
+ }
 if(active.id==='fire'&&m.stage==='pickup')incidentStart(m,v);
 if(['hospital','taxi'].includes(m.id)&&m.stage==='pickup'){pickupNPC[m.id].visible=true;pickupNPC[m.id].rotation.y=-m.side*PI/2;pickupNPC[m.id].position.set(m.bx,groundAt(m.bx,m.z-3),m.z-3);}
 if(m.id==='crane')cargoParts.forEach((c,i)=>c.visible=i===v.index);if(m.id==='crane'&&m.stage==='pickup'){workCargo.visible=true;workCargo.position.set(m.bx,1.1,m.z+3);workCargo.scale.setScalar(1);cargoParts.forEach((c,i)=>c.visible=i===v.index)}if(m.id==='mixer'&&m.stage==='pickup'){batchHopper.visible=false;batchHopper.position.set(m.bx,.15,m.z+3)}if(m.id==='mixer'&&m.stage==='delivery'){batchHopper.visible=false;slab.visible=true;slab.position.set(m.bx,.17,m.z+2.8);slab.scale.set(.01,.02,5.3)}if(m.id==='police'&&m.stage==='pickup'){trafficFlow.setPatrol(m.x+m.side*5.35,m.z+m.side*13.5,-m.side*PI/2);jobStageState={origin:{x:m.x,z:m.z},travel:0,stopped:false}}}
@@ -8174,7 +8616,7 @@ function saveWorld3(){
   }
   if(transition?.enter && !selectedJob)selectedJob=transition.spot.id;
  try{vault.setItem('littlecity.world3',JSON.stringify({
-  x,z,heading,mode,nextCall,shiftCount,cases:freight?.loaded,free:!active,character:title.character,walkAxis:mode==='walk'?walkBasis():undefined,version:7,minutes:cityMinutes,day:clockDay,savedAt:Date.now(),guide:easy,rideId,trip:active?{id:active.id,stage:active.stage,variant:tripVariant?.index}:null,
+  x,z,heading,mode,nextCall,swapGoal,trucks:{dump:truckRecord(municipal),tipper:truckRecord(haul)},shiftCount,cases:freight?.loaded,free:!active,character:title.character,walkAxis:mode==='walk'?walkBasis():undefined,version:7,minutes:cityMinutes,day:clockDay,savedAt:Date.now(),guide:easy,rideId,trip:active?{id:active.id,stage:active.stage,variant:tripVariant?.index}:null,
   follow,returnHome,selectedJob,pausedTrips,walkFromHome,garage:garageSpots.map(p=>({id:p.id,x:p.x,z:p.z,heading:p.o.rotation.y})),variantCounts
  }))}catch{}
 }
@@ -8187,7 +8629,7 @@ function recover(){
  beginWalk(true);drill.visible=false;drillOut=true;show('menu',false);$('resume').hidden=true;
  const s=v3save;
  if(!s||!Number.isFinite(s.x)||!Number.isFinite(s.z))return;
- pausedTrips=s.pausedTrips||{};
+ pausedTrips=s.pausedTrips||{};restoreTrucks(s);
  for(let item of s.garage||[]){
   let p=garageSpots.find(g=>g.id===item.id);
   if(p&&Number.isFinite(item.x)&&Number.isFinite(item.z)){
@@ -8207,7 +8649,12 @@ function recover(){
   tripVariant=s.trip&&variants[s.trip.id]?pickVariant(s.trip.id,s.trip.variant??0):null;
   if(active&&tripVariant)active=stageFor(active.id,s.trip.stage||'pickup',tripVariant);
   driveHUD();pose();if(active&&business[rideId]&&s.trip?.stage){tripVariant=extraStop(rideId,s.trip);active=stageFor(rideId,s.trip.stage,tripVariant)}
-  if(s.returnHome||s.trip?.id==='homebase')routeHome();
+  if(driverJob&&rideId==='digger'&&haul){
+   tripVariant=haul.v;active=stageFor('digger','delivery',tripVariant);phase='work';show('exitRide',false);show('shift',false);setJobUI('Site driver','Taking care of the truck','dump')
+  }else if(s.returnHome||s.trip?.id==='homebase')routeHome();
+  else if((s.trip||s.swapGoal)&&['digger','tipper','dump'].includes(rideId)){
+   startEarth(rideId,s.trip)
+  }
   else if(active){
    configureStage();updateTripUI();if(active.id==='crane'&&active.stage==='delivery')carried=true
   }else setJobUI('Free drive','Explore the town','free')
@@ -8228,6 +8675,7 @@ function recover(){
 }
 
 function setJobUI(title,detail,id){
+ if(rideId==='tipper'||rideId==='dump')id='dump';
  if($('missionTitle').textContent!==title||$('missionDetail').textContent!==detail){
   $('missionTitle').textContent=title;$('missionDetail').textContent=detail;$('missionIcon').innerHTML=icon(id||'free')
  }
@@ -8274,7 +8722,7 @@ function footHull(spot){
  let h=vehicleSpecs.get(spot.o);
  if(!h){
   const type=spot.o.userData.type||byId(spot.id)?.vehicle||'car';
-  h=CityTraffic.hull(type);
+  h=CityTraffic.hull(jobTruck(spot.id)?'crane':type);if(jobTruck(spot.id))h={...h,front:4.42,rear:4.52,halfLength:4.52};
   if(spot.id==='airport'||spot.id==='market')h={...h,rear:spot.id==='market'?5.36:4.54};
   vehicleSpecs.set(spot.o,h)
  }
@@ -8295,7 +8743,7 @@ function hullDistance(f,px,pz){
  return dx>0&&dz>0?Math.hypot(dx,dz):Math.max(dx,dz)
 }
 function footObstacles(ignore=null){
- const list=haulFleet.map(({o})=>({x:o.position.x,z:o.position.z,h:o.rotation.y,c:Math.cos(o.rotation.y),s:Math.sin(o.rotation.y),bounds:tipBounds}));
+ const list=[];
  for(const p of garageSpots)if(p!==ignore)list.push(doorFrame(p));
  for(const o of trafficFlow.obstacles()){
   if(o.radius!=null)list.push(o);
@@ -8524,6 +8972,7 @@ function guideTo(spot){
 }
 function chooseJob(id){
  if(transition||phase==='work')return;
+ if(id==='dump'&&haul&&haul.phase==='loaded'&&x< -286&&dist({x,z},haul.spot)<dist({x,z},municipal.spot))id='tipper';
  if(mode==='drive'){show("mapPanel",false);return requestExit(()=>chooseJob(id))};
  if(follow){cleanExtras();active=tripVariant=null}
  resetInputs();phase='walk';walkFromHome=false;returnHome=false;walkAxis=walkBasis();viewMode=viewAngle=viewTilt=0;setFootHUD();
@@ -8532,7 +8981,7 @@ function chooseJob(id){
  else guideTo(spot);
  persist();ping()
 }
-function driveHUD(){footLabels(false);show('shift',!!byId(rideId));$('shift').textContent=active?'Free drive':'Next call';show('baseVisit',rideId==='fire'&&active?.stage==='pickup');
+function driveHUD(){footLabels(false);show('shift',!!byId(rideId)||rideId==='tipper');$('shift').textContent=active?'Free drive':'Next call';show('baseVisit',rideId==='fire'&&active?.stage==='pickup');
  $('hud').classList.remove('visiting');$('hud').dataset.mode='drive';
  $('speed').textContent='0';$('speed').nextElementSibling.textContent='km/h';
  $('go').querySelector('strong').textContent='GO';$('brake').querySelector('strong').textContent='STOP';
@@ -8585,7 +9034,16 @@ function leaveVehicle(){
  parkHere();cleanExtras();active=tripVariant=arrivalMission=null;target.visible=false;returnHome=false;
  clearTimeout(toastTimer);show('toast',false);
  x=landing.out.x;z=landing.out.z;rideId=null;actor=new T.Group();
- heading=landing.f.h-landing.side*PI/2;lastExit={spot,x,z};beginWalk(false);persist();
+ const destination=swapGoal||(spot.id==='tipper'&&haul&&!haul.done?'tipper':null);
+ swapGoal=null;heading=landing.f.h-landing.side*PI/2;lastExit={spot,x,z};beginWalk(false);
+ if(destination){
+  focusTruck(destination);
+  if(destination==='tipper'&&spot.id==='digger'){
+   const goal=boarding&&approachDoor(boarding)||walkGoal;
+   if(goal&&dist(goal,{x,z})>1){walkAxis=bearing({x,z},goal);heading=walkAxis;putFeet(x,z)}
+  }
+ }
+ persist();
  return true
 }
 function startDoor(spot,enter,after=null,preferredSide=1){
@@ -8645,7 +9103,13 @@ function doorTick(dt){
   finally{committedDoor=null}
  }
 }
-function exitOnFoot(){if(phase==='drive')return startDoor(garageSpots.find(p=>p.id===rideId),false)}
+function exitOnFoot(){
+ if(phase==='reward'&&jobTruck(rideId))explore();
+ if(phase!=='drive')return;
+ const spot=garageSpots.find(p=>p.id===rideId),next=garageSpots.find(p=>p.id===swapGoal);
+ const toward=next&&frameLocal(doorFrame(spot),next.x,next.z).side<0?-1:1;
+ return startDoor(spot,false,null,toward)
+}
 function requestExit(after){
  if(mode==='drive')return startDoor(garageSpots.find(p=>p.id===rideId),false,()=>{if(leaveVehicle())after()});
  after();return true
@@ -8728,6 +9192,10 @@ function walkPhysics(dt){
   setJobUI(near?'Visitor found':'Follow the visitor',near?'Stop and help the visitor':'Walk over and help','police');return
  }
  const p=!walkFromHome&&!returnHome&&nearDoor(),ready=!!p;
+ if(boarding&&ready&&boarding!==p&&siteRole(boarding.id)&&siteRole(p.id)){
+  show('routeArrow',true);target.visible=true;show('boardRide',true);
+  setBoardText('Get in');setJobUI('Walk to the '+rides[boarding.id],'F nearby · '+rides[p.id],boarding.id);return
+ }
  if(boarding){show('routeArrow',!ready);target.visible=!ready}
  if(ready){
   show('boardRide',true);setBoardText('Get in');setJobUI('Get in the '+rides[p.id],'Press F or tap Get in',p.id);
@@ -9398,9 +9866,10 @@ function resumeCalls(){
   cleanExtras();active=arrivalMission=null;phase='walk';setFootHUD();let spot=garageSpots.find(p=>p.id===id);delete pausedTrips[id];guideTo(spot);
   let v=pickVariant(id);pausedTrips[id]={stage:'pickup',variant:v.index};setJobUI(v.caller,'Get back in the '+rides[id],id);notifyDispatch(v);persist();return
  }
- closeOverlay();cleanExtras();lastNear=null;beginRole(id);persist()
+ closeOverlay();cleanExtras();lastNear=null;beginRole(id==='digger'&&rideId==='tipper'?'tipper':id);persist()
 }
 function beginRole(id,memo){
+ if(['digger','tipper','dump'].includes(id))return startEarth(id,memo);
  nextCall=null;active=byId(id)||null;tripVariant=pickVariant(id,memo?.variant??null)||extraStop(id,memo);
  if(tripVariant)active=stageFor(id,memo?.stage||'pickup',tripVariant);
  if(active){
@@ -9409,24 +9878,28 @@ function beginRole(id,memo){
  }else{setJobUI('Free drive','Explore the town','free');show('shift',false);show('baseVisit',false)}
 }
 function explore(){
+ swapGoal=null;
  nextCall=null;lastNear=null;extraCount=0;active=tripVariant=arrivalMission=null;returnHome=false;target.visible=false;bay=null;route=[];speed=0;
  clearTimeout(toastTimer);show('toast',false);show('arrival',false);show('reward',false);
  show('routeArrow',false);show('baseVisit',false);cleanExtras();resetInputs();$('hud').classList.remove('visiting');
  if(mode==='drive'){
-  phase='drive';driveHUD();setJobUI('Free drive','Explore the town','free');$('shift').textContent='Next call';show('shift',!!byId(rideId))
+  phase='drive';driveHUD();setJobUI('Free drive','Explore the town','free');$('shift').textContent='Next call';show('shift',!!byId(rideId)||rideId==='tipper')
  }else{phase='walk';walkGoal=null;walkPath=[];boarding=null;setFootHUD()}
  persist()
 }
-$('shift').onclick=()=>{if(phase!=='drive')return;if(active)explore();else if(byId(rideId)){beginRole(rideId);persist()}};
+$('shift').onclick=()=>{if(phase!=='drive')return;if(active||swapGoal)explore();else if(byId(rideId)||rideId==='tipper'){beginRole(rideId);persist()}};
 $('baseVisit').onclick=()=>{if(rideId==='fire'&&phase==='drive'){cleanExtras();active=stageFor('fire','delivery',tripVariant||pickVariant('fire',0));configureStage();updateTripUI();show('baseVisit',false);persist()}};
 function updateTripUI(announce=true){
  if(!active)return;
  let m=active;
- setJobUI(m.stage==='pickup'?m.caller:m.stage==='delivery'?m.goal:m.name,m.stage==='pickup'?m.goal:m.stage==='delivery'?'Follow the blue route':m.goal,m.id);show('routeArrow',true);
+ setJobUI(m.stage==='pickup'?m.caller:m.stage==='delivery'?m.goal:m.stage==='return'&&rideId==='tipper'?'Return the truck':m.name,m.stage==='pickup'?m.goal:m.stage==='delivery'?'Follow the blue route':m.goal,m.id);show('routeArrow',true);
  if(announce)notifyDispatch(m)
 }
-function finishStage(){let id=active.id,m=active,v=tripVariant;if(m.stage==='pickup'){if(id==='police'){policeFollow();return}active=stageFor(id,'delivery',v);arrivalMission=null;phase='drive';show('arrival',false);$('hud').classList.remove('visiting');setJobUI(id==='fire'?'Fire is out!':id==='crane'?'Cargo safely aboard':id==='mixer'?'Mixer ready':id==='digger'?'Follow the truck':id==='hospital'?'Patient aboard':'Passenger aboard',active.goal,id);target.visible=true;configureStage();show('routeArrow',true);persist();ping();return}
-if(buildingRoles.includes(id)){markBuilt(id,m);if(id==='crane')workCargo.visible=false}let thanks=id==='digger'?'You delivered three scoops of '+v.material+' into the right bay.':id==='hospital'?'Dr Maya thanks you for bringing our patient safely.':id==='fire'?'Sam thanks you for helping put out the pretend fire.':id==='taxi'?'Your passenger arrived safely. Thank you for the ride!':id==='crane'?'The cargo is placed safely. Great lifting!':id==='mixer'?'The new concrete surface is ready. Great building!':'Thanks for helping our city!';reward3('Great job!',thanks)}
+function finishStage(){let id=active.id,m=active,v=tripVariant;
+if(m.stage==='pickup'&&['digger','dump'].includes(id))return finishEarth();
+if(id==='dump'){setJobUI('Delivery complete','The bed is empty','dump');markBuilt('digger',m);reward3('Load delivered!','The '+v.material+' is in the store. Ready for another trip?');return}
+if(m.stage==='pickup'){if(id==='police'){policeFollow();return}active=stageFor(id,'delivery',v);arrivalMission=null;phase='drive';show('arrival',false);$('hud').classList.remove('visiting');setJobUI(id==='fire'?'Fire is out!':id==='crane'?'Cargo safely aboard':id==='mixer'?'Mixer ready':id==='digger'?'Follow the truck':id==='hospital'?'Patient aboard':'Passenger aboard',active.goal,id);target.visible=true;configureStage();show('routeArrow',true);persist();ping();return}
+if(id==='digger')setJobUI('Delivery complete','The bed is empty','dump');if(buildingRoles.includes(id)){markBuilt(id,m);if(id==='crane')workCargo.visible=false}let thanks=id==='digger'?'You delivered three scoops of '+v.material+' into the right bay.':id==='hospital'?'Dr Maya thanks you for bringing our patient safely.':id==='fire'?'Sam thanks you for helping put out the pretend fire.':id==='taxi'?'Your passenger arrived safely. Thank you for the ride!':id==='crane'?'The cargo is placed safely. Great lifting!':id==='mixer'?'The new concrete surface is ready. Great building!':'Thanks for helping our city!';reward3('Great job!',thanks)}
 function startWork(){let m=arrivalMission;if(!m)return;if(['hospital','taxi'].includes(m.id))return beginPassengerTransfer(m);if(m.id==='fire'&&m.stage==='pickup')return startFire();if(!variants[m.id])return;if(m.id==='police'){show('arrival',false);startDoor(garageSpots.find(p=>p.id===rideId),false,policeFollow,Math.sin(heading)*m.side>=0?1:-1);return}work={id:m.id,stage:m.stage,elapsed:0,duration:m.id==='crane'?3.3:m.id==='mixer'?2.9:m.id==='fire'?2.0:1.6,start:{x:m.bx,z:m.z+3}};phase='work';resetInputs();show('arrival',false);if(m.id==='mixer')pour.visible=true;if(m.id==='crane'){workCargo.visible=true;workCargo.position.set(m.stage==='pickup'?m.bx:x,m.stage==='pickup'?1.1:2.1,m.stage==='pickup'?m.z+3:z)}if(m.id==='mixer'&&m.stage==='pickup'){batchHopper.visible=false;batchHopper.position.set(m.bx,.15,m.z+3)}if(m.id==='mixer'&&m.stage==='delivery'){batchHopper.visible=false;pour.visible=true;slab.visible=true}ping()}
 function routeHome(){if(mode!=='drive')return;cleanExtras();returnHome=true;tripVariant=null;active={id:'homebase',x:0,z:120,bx:0,bz:144,side:1,goal:'Drive home'};lastNear=null;target.visible=true;target.position.set(0,0,120);updateRoute();setJobUI('Going home','Follow the route to your home','free');show('routeArrow',true)}
 $('goHome').onclick=routeHome;
@@ -9434,7 +9907,7 @@ const oldArrive=arrive;arrive=m=>{if(m.id==='homebase'){startDoor(garageSpots.fi
  oldArrive(m);if(business[m.id]){
   props[m.id].visible=false;$('arrivalTitle').textContent=m.id==='airport'?'Airport terminal':'Market delivery';
   $('arrivalText').textContent=m.id==='airport'?'Take all three bags to the trolley before the flight.':'Take the baskets to the supermarket trolley.'
- }return}if(phase!=='drive')return;if(m.stage==='delivery'&&['hospital','taxi','fire'].includes(m.id))m={...m,bx:m.x+m.side*13.8};phase='arrival';speed=0;resetInputs();arrivalMission=m;show('arrival',true);$('keepDriving').textContent='Keep driving';$('hud').classList.add('visiting');$('speed').textContent='0';$('arrivalIcon').innerHTML=icon(m.id);$('speakerRole').textContent=m.stage==='pickup'?'Incoming call':m.id==='hospital'?'Doctor':m.id==='fire'?'Firefighter':'Town helper';$('arrivalTitle').textContent=m.stage==='pickup'?tripVariant.title:m.id==='hospital'?'Dr Maya':m.id==='fire'?'Firefighter Sam':m.id==='taxi'?'You arrived!':m.id==='digger'?'Tip the truck':m.id==='crane'?'Place the cargo':'Pour the concrete';$('arrivalText').textContent=m.stage==='pickup'?m.desc:m.id==='hospital'?'Let’s bring our patient to the doctor.':m.id==='fire'?'The fire is out. Thank you for helping.':m.id==='taxi'?'Your passenger has arrived. Help them out safely.':m.id==='digger'?'Tip the load inside the striped bunker.':m.id==='crane'?'Lower the cargo gently onto the marked spot.':'Hold to pour the concrete. Let go to pause.';$('helpButton').innerHTML=icon(m.id)+'<span>'+(m.stage==='pickup'?m.action:m.id==='crane'?'Lower cargo':m.id==='mixer'?'Pour concrete':m.id==='taxi'?'Drop off passenger':'Finish mission')+'</span>';
+ }return}if(phase!=='drive')return;if(m.stage==='delivery'&&['hospital','taxi','fire'].includes(m.id))m={...m,bx:m.x+m.side*13.8};phase='arrival';speed=0;resetInputs();arrivalMission=m;show('arrival',true);$('keepDriving').textContent='Keep driving';$('hud').classList.add('visiting');$('speed').textContent='0';$('arrivalIcon').innerHTML=icon(rideId==='tipper'?'dump':m.id);$('speakerRole').textContent=m.stage==='pickup'?'Incoming call':m.id==='hospital'?'Doctor':m.id==='fire'?'Firefighter':'Town helper';$('arrivalTitle').textContent=m.stage==='pickup'?tripVariant.title:m.id==='hospital'?'Dr Maya':m.id==='fire'?'Firefighter Sam':m.id==='taxi'?'You arrived!':['dump','digger'].includes(m.id)?'Tip the truck':m.id==='crane'?'Place the cargo':'Pour the concrete';$('arrivalText').textContent=m.stage==='pickup'?m.desc:m.id==='hospital'?'Let’s bring our patient to the doctor.':m.id==='fire'?'The fire is out. Thank you for helping.':m.id==='taxi'?'Your passenger has arrived. Help them out safely.':['dump','digger'].includes(m.id)?'Raise the bed to empty it onto the grate.':m.id==='crane'?'Lower the cargo gently onto the marked spot.':'Hold to pour the concrete. Let go to pause.';$('helpButton').innerHTML=icon(m.id)+'<span>'+(m.stage==='pickup'?m.action:m.id==='crane'?'Lower cargo':m.id==='mixer'?'Pour concrete':m.id==='taxi'?'Drop off passenger':'Finish mission')+'</span>';
 if(m.stage==='delivery'&&storyNPC[m.id]&&!buildingRoles.includes(m.id)){storyNPC[m.id].position.set(m.bx,.14,m.z-1.65);storyNPC[m.id].rotation.y=-m.side*(['hospital','taxi'].includes(m.id)?.78:1.12)}ping()};
 const oldCelebrate=celebrate;celebrate=()=>{if(business[arrivalMission?.id])return beginCase();if(arrivalMission&&variants[arrivalMission.id])startWork();else oldCelebrate()};
 $('helpButton').hidden=true;$('keepDriving').onclick=explore;
@@ -9474,8 +9947,21 @@ function stowBoom(){
 function workTick(dt){
  if(!work)return;
  let w=work,m=arrivalMission;
-  const mechanical=buildingRoles.includes(w.id);
-  const moving=(!mechanical||jobHeld())&&(w.id!=='digger'||w.stage==='pickup'||haul?.ready);
+  const mechanical=w.id==='dump'||buildingRoles.includes(w.id);
+  const moving=(!mechanical||jobHeld())&&(!['digger','dump'].includes(w.id)||w.stage==='pickup'||fleetTruck()?.ready);
+  if(w.relift>0){
+   if(!moving)return;
+   const truck=fleetTruck();
+   w.relift=Math.max(0,w.relift-dt);
+   const open=smooth(1-w.relift/1.15);
+   if(w.stage==='pickup'){
+    fillPlant(truck.o,Math.min(.18,truck.dig)*open,truck.v.color);
+    return
+   }
+   truck.pour(truck.stroke,truck.amount,open);
+   truck.angle=open*(smooth((truck.stroke-.02)/.35)-smooth((truck.stroke-.77)/.23));
+   return
+  }
   if(moving)w.elapsed+=dt;else dt=0;
  const u=clamp(w.elapsed/w.duration,0,1),e=smooth(u),picking=w.stage==='pickup';
  let tx=m.bx,tz=m.z+3;
@@ -9497,7 +9983,7 @@ function workTick(dt){
   if(u>=1){jobCable.visible=false;carried=picking;stowBoom()}
  }else if(w.id==='mixer'){
   buildPour(m,picking,moving,u,dt)
- }else if(w.id==='digger'){
+ }else if(w.id==='digger'||w.id==='dump'){
   digCycle(m,picking,u)
  }else if(w.id==='mixer'){
   const mix=actor.userData.mixer;mix.drum.rotation.x+=dt*3;
@@ -9569,6 +10055,7 @@ function jobStatus(){
   if(site)return {...site,active:jobHeld(),site:true}
  }
  const task=(step,label,hold=false,progress=0)=>({step,label,hold,progress:clamp(progress,0,1),active:jobHeld()});
+ if(phase==='drive'&&swapGoal==='tipper'&&canSendDriver()&&!driverJob&&Math.abs(speed)<.5)return task('send','Send driver');
  if(phase==='walk'&&follow&&dist({x,z},follow)<6)return task('help','Stop & help');
  if(phase==='rescue'&&fireScene){
   const s=fireScene;
@@ -9609,7 +10096,7 @@ function releaseJob(owner){
 function pressJob(owner){
  if(jobOwner)return;
  const a=jobStatus();if(!a)return;
- ensureAudio();
+ ensureAudio();if(a.step==='send')return dispatchOperator();
  if(a.site){
   window.sitePress?.(true);
   if(a.hold)jobOwner={owner,step:a.step,site:true};
@@ -9646,7 +10133,7 @@ function refreshJobButton(){
   if(!actionButton.hidden)actionButton.hidden=true;
   return
  }
- const anchor=phase==='arrival'?$('keepDriving'):a.step==='aim'?$('fireRight'):a.step==='help'&&phase==='walk'?$('boardRide'):null;
+ const anchor=a.step==='send'?$('exitRide'):phase==='arrival'?$('keepDriving'):a.step==='aim'?$('fireRight'):a.step==='help'&&phase==='walk'?$('boardRide'):null;
  const host=anchor?.parentNode||actionDock;
  if(actionButton.parentNode!==host)host.insertBefore(actionButton,anchor);
  if(actionButton.hidden)actionButton.hidden=false;
@@ -9661,7 +10148,7 @@ function refreshJobButton(){
   actionButton.dataset.value=String(width);
   actionButton.style.setProperty('--done',width+'%')
  }
- if(phase==='work'&&a.hold&&a.site)setJobUI(a.label,(a.step==='dig'?'Scoop '+Math.min(3,Math.floor(a.progress*3)+1)+' of 3 · Truck '+Math.round(100*siteFill)+'%':!haul?.ready?'Truck reversing into position':'Unloading · '+Math.round((1-siteFill)*100)+'%')+(jobHeld()?'':' · Hold to continue'),'digger');
+ if(phase==='work'&&a.hold&&a.site)setJobUI(a.label,(a.step==='dig'&&rideId==='dump'?'Filling bed · '+Math.round(siteFill*100)+'%':a.step==='dig'?'Scoop '+Math.min(3,Math.floor(a.progress*3)+1)+' of 3 · Truck '+Math.round(100*siteFill)+'%':'Unloading · '+Math.round((1-siteFill)*100)+'%')+(jobHeld()?'':' · Hold to continue'),'digger');
  if(phase==='work'&&a.hold&&!a.site)setJobUI(a.label,jobHeld()?(a.step==='pour'?(a.progress<.14?'Extending the chute':a.progress<.78?'Filling the forms':'Smoothing the surface'):a.step==='load'?(a.progress<.16?'Aligning the spout':a.progress>.89?'Closing the gate':'Drum '+(batchStatus?.filled||0)+'%'):'Moving the hook'):'Hold to continue',work.id)
 }
 window.addEventListener('keyup',e=>{const key=e.key.toLowerCase();if(key==='r'||key==='enter')releaseJob(key==='r'?'key':'enter')});
@@ -9688,7 +10175,7 @@ function restoreShift(){
  else if(mode==='walk')recoverFeet();
  else if(active)updateRoute()
 }
-const portraits=window.fleetPortraits||{};portraits.digger=machinePortrait();
+const portraits=window.fleetPortraits||{};portraits.digger=machinePortrait();portraits.dump=machinePortrait('dump');
 for(const card of document.querySelectorAll('.mission-card')){
  const id=card.dataset.mission,picture=card.querySelector('.pic');
  if(!portraits[id])continue;
@@ -9721,7 +10208,7 @@ const driveTime=physics;
 physics=dt=>{
  if(!playingTime())return;
  cityMinutes+=dt/60;if(cityMinutes>=1440){clockDay++;cityMinutes-=1440}
- paintClock();driveTime(dt);looseTick(dt);haulTick(dt);if(incident&&(incident.responded||dist({x,z},incident.m)<43||fireScene)){incident.responded=true;incident.elapsed+=dt}
+ paintClock();driveTime(dt);looseTick(dt);truckTick(dt);if(incident&&(incident.responded||dist({x,z},incident.m)<43||fireScene)){incident.responded=true;incident.elapsed+=dt}
  if((clockDirty+=dt)>2){clockDirty=0;persist()}
 };
 const studioKey=new T.PointLight(0xffead0,0,8,2);
@@ -9880,7 +10367,7 @@ phase='title';title.init(launch);resize();preview();requestAnimationFrame(animat
 $('saveQuit').onclick=()=>{if(!worldReady)return;persist();location.reload()};
 window.addEventListener('pageshow',ev=>{if(ev.persisted)location.reload()});
 
-window.addEventListener('pagehide',persist);window.LittleCity={...(location.hash==='#qa'?{chart:atlasAudit,furniture:()=>furniture,frame:(steps=1)=>{frameStep=.045;for(let i=0;i<steps;i++)snapCamera();updateWorld(0);drawMap();CityTerrain.update(camera.position.x,camera.position.z);lights();renderer.render(scene,camera)},setTime:m=>{cityMinutes=m%1440;paintClock()},pauseRender:(v)=>{qaRenderPaused=!!v},advance:(seconds)=>{for(let i=0;i<Math.ceil(seconds/.045)&&['drive','walk','work','door','rescue','reward','arrival'].includes(phase);i++){t+=.045;physics(.045)}return {x,z,phase}}}:{}),snapshot:()=>({character:title.character,avatarName:avatar.userData.explorerName,cargo:cargoState(),haul:haulState(),evacuation:incident?.evacuees.map(o=>o.position.toArray()),impact,cans:loose.map(c=>[c.x,c.z,c.spin]),batch:batchStatus,walkBasis:walkBasis(),viewYaw:camYaw,minutes:cityMinutes,day:clockDay,period:title.period(cityMinutes),bucket:siteFill,terrainY:actor.position.y,roll:actor.rotation.x,pitch:actor.rotation.z,facing:avatar.rotation.y,footSpeed,feet:{x:avatar.position.x,z:avatar.position.z},bay:bay?{x:bay.x,z:bay.z,h:bay.h}:null,parkPhase,traffic:trafficFlow.snapshot(),fire:fireStatus(),passenger:passengerStatus(),jobAction:jobStatus(),shiftCount,nextCall,obstructed,metres:miles,doorSide:transition?.side,approaching:approach?.spot?.id,gameSound:gameSound.describe(),sirenOn:!!actor.userData.signalling,lightOn:!!actor.userData.siren,doorAngle:transition?.spot.o.userData.entry?.rotation.y,driverVisible:!!actor.userData.driver?.visible,sirenAudio:!!siren,ctxState:ctx?.state,viewMode,transition:transition?.clock,near:nearDoor()?.id,pausedTrips,builtSites:[...builtSites.keys()],mode,rideId,walkGoal,boarding:boarding?.id||null,variant:tripVariant?.index??null,variantTitle:tripVariant?.title||null,work:work?{...work}:null,carried,follow,garage:garageSpots.map(p=>({id:p.id,x:p.x,z:p.z,heading:p.o.rotation.y,visible:p.o.visible})),drillOut,craneArm:actor.userData.crane?.arm.rotation.z||null,mixerDrum:actor.userData.mixer?.drum.rotation.x||null,slabVisible:slab.visible,slabScale:slab.scale.x,playfulCar:playfulCar.visible?{x:playfulCar.position.x,z:playfulCar.position.z}:null,phase,mission:active?.id||null,stage:active?.stage||null,x,z,heading,speed,arrived:arrivalMission?.id||null,completed:[...completed],vehicle:actor.userData.wheels?.length||0,engineRunning:!!engine,muted,ambienceRunning:!!ambience,storyNames:Object.values(tales).map(t=>t.name),pedestrianCount:pedestrians.length,pedestrians:pedestrians.map(p=>({x:p.position.x,z:p.position.z})),easy,route:route.map(p=>({...p})),locations:missions.map(m=>({id:m.id,x:m.x,z:m.z,bx:m.bx,bz:m.bz})),roadSegments:roads.length,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles})};
+window.addEventListener('pagehide',persist);window.LittleCity={...(location.hash==='#qa'?{chart:atlasAudit,furniture:()=>furniture,frame:(steps=1)=>{frameStep=.045;for(let i=0;i<steps;i++)snapCamera();updateWorld(0);drawMap();CityTerrain.update(camera.position.x,camera.position.z);lights();renderer.render(scene,camera)},setTime:m=>{cityMinutes=m%1440;paintClock()},pauseRender:(v)=>{qaRenderPaused=!!v},advance:(seconds)=>{for(let i=0;i<Math.ceil(seconds/.045)&&['drive','walk','work','door','rescue','reward','arrival'].includes(phase);i++){t+=.045;physics(.045)}return {x,z,phase}}}:{}),snapshot:()=>({character:title.character,avatarName:avatar.userData.explorerName,cargo:cargoState(),haul:haulState(),siteTruck:truckMeasure(haul),municipal:truckMeasure(municipal),swapGoal,evacuation:incident?.evacuees.map(o=>o.position.toArray()),impact,cans:loose.map(c=>[c.x,c.z,c.spin]),batch:batchStatus,walkBasis:walkBasis(),viewYaw:camYaw,minutes:cityMinutes,day:clockDay,period:title.period(cityMinutes),bucket:siteFill,terrainY:actor.position.y,roll:actor.rotation.x,pitch:actor.rotation.z,facing:avatar.rotation.y,footSpeed,feet:{x:avatar.position.x,z:avatar.position.z},bay:bay?{x:bay.x,z:bay.z,h:bay.h}:null,parkPhase,traffic:trafficFlow.snapshot(),fire:fireStatus(),passenger:passengerStatus(),jobAction:jobStatus(),shiftCount,nextCall,obstructed,metres:miles,doorSide:transition?.side,approaching:approach?.spot?.id,gameSound:gameSound.describe(),sirenOn:!!actor.userData.signalling,lightOn:!!actor.userData.siren,doorAngle:transition?.spot.o.userData.entry?.rotation.y,driverVisible:!!actor.userData.driver?.visible,sirenAudio:!!siren,ctxState:ctx?.state,viewMode,transition:transition?.clock,near:nearDoor()?.id,pausedTrips,builtSites:[...builtSites.keys()],mode,rideId,walkGoal,boarding:boarding?.id||null,variant:tripVariant?.index??null,variantTitle:tripVariant?.title||null,work:work?{...work}:null,carried,follow,garage:garageSpots.map(p=>({id:p.id,x:p.x,z:p.z,heading:p.o.rotation.y,visible:p.o.visible})),drillOut,craneArm:actor.userData.crane?.arm.rotation.z||null,mixerDrum:actor.userData.mixer?.drum.rotation.x||null,slabVisible:slab.visible,slabScale:slab.scale.x,playfulCar:playfulCar.visible?{x:playfulCar.position.x,z:playfulCar.position.z}:null,phase,mission:active?.id||null,stage:active?.stage||null,x,z,heading,speed,arrived:arrivalMission?.id||null,completed:[...completed],vehicle:actor.userData.wheels?.length||0,engineRunning:!!engine,muted,ambienceRunning:!!ambience,storyNames:Object.values(tales).map(t=>t.name),pedestrianCount:pedestrians.length,pedestrians:pedestrians.map(p=>({x:p.position.x,z:p.position.z})),easy,route:route.map(p=>({...p})),locations:missions.map(m=>({id:m.id,x:m.x,z:m.z,bx:m.bx,bz:m.bz})),roadSegments:roads.length,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles})};
 })();
 </script>
 <!--
